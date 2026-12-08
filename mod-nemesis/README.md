@@ -42,11 +42,13 @@ Por cima disso, o nemesis:
 - **Só conjura ataque:** filtra `fireballs[]` por `damage > 0` (cura é `-5`,
   fica fora), sem `FireballActivateHat` (chapéus cosméticos) e sem
   `SupporterPack` (DLC). Se você fugir/morrer, ele caça inimigos.
-- **Aparece por RNG:** 1ª visita após sorteio de 30–90 s; próximas após
-  sorteio de 120–300 s (configurável). Surge atrás de você, com chão
-  validado, aviso de 6 s ("Um gato preto te observa das sombras..."). Fica até
-  `ActiveSeconds` (90 s), morrer para suas magias, ou você apertar **F12**
-  (invoca/bane na hora).
+- **aparece com 10% de chance:** a cada `SpawnCheckSeconds` (30 s) o mod
+  rola `SpawnChancePercent` (padrão **10%**) — acertou, ele aparece;
+  errou, reagenda. Após sumir/morrer há um respiro RNG de 120–300 s antes
+  de voltar a rolar. Surge atrás de você, com chão validado, aviso de 6 s
+  ("Um gato preto te observa das sombras..."). Fica até `ActiveSeconds`
+  (90 s), morrer para suas magias, ou você apertar **F12** (invoca/bane na hora,
+  ignorando a chance).
 - **Vida:** `defaultHealth` do gato + `HealthBonus` (padrão +60 = 160),
   com regen configurável. HUD no canto: vida atual dele.
 - **Loot — Pergaminho de Magia:** ao ser **derrotado** (não ao sumir/banir),

@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.11
+# Meowgic Meoultimate Edition 1.12
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.11**.
+(Steam AppID 4252290). A versão atual é a **1.12**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (… → 1.1 → 1.11 → 1.12 …) e o título desta lista é atualizado junto.
+> (… → 1.1 → 1.11 → 1.12 → 1.13 …) e o título desta lista é atualizado junto.
 > A 1.1 sucede a 1.08 (1.09 não foi publicada).
 > **Instaladores:** a cada atualização, recompilar SEMPRE o instalador
 > Windows (`.exe`) e o Linux (`.run` + `install-linux.sh`) — ver
@@ -25,7 +25,20 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.11 — atual
+## 1.12 — atual
+
+### 👤 Nemesis com 10% de chance de aparecimento
+
+- O agendamento garantido por RNG de tempo virou **chance**: a cada
+  `SpawnCheckSeconds` (padrão 30 s) o mod rola `SpawnChancePercent`
+  (padrão **10%**) — acertou, o clone obscuro aparece; errou, reagenda.
+  Na prática, ~10× menos frequente que antes. Após sumir/morrer, respiro
+  RNG de 120–300 s antes de voltar a rolar. **F12** continua invocando
+  na hora (ignora a chance).
+
+---
+
+## 1.11
 
 ### 🐛 Correção: travamento/slowdown ao spawnar o Nemesis
 

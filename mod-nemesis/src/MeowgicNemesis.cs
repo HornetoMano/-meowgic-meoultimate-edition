@@ -52,13 +52,14 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.6.0";
+        public const string PluginVersion = "1.7.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<KeyboardShortcut> KeySpawnNow;
         internal static ConfigEntry<float> FirstDelayMin, FirstDelayMax;
         internal static ConfigEntry<float> IntervalMin, IntervalMax;
+        internal static ConfigEntry<float> SpawnChancePercent, SpawnCheckSeconds;
         internal static ConfigEntry<float> ActiveSeconds;
         internal static ConfigEntry<float> SpawnDistance;
         internal static ConfigEntry<float> CombatDistance, CastRange, CastInterval, CastChance;
@@ -79,14 +80,18 @@ namespace MeowgicNemesis
             Enabled = Config.Bind("Geral", "Enabled", true, "Liga/desliga o mod inteiro.");
             KeySpawnNow = Config.Bind("Geral", "SpawnNowKey", new KeyboardShortcut(KeyCode.F12),
                 "Tecla que invoca o Nemesis na hora (se ele estiver ativo, bane/some com ele).");
+            SpawnChancePercent = Config.Bind("Aparecimento", "SpawnChancePercent", 10f,
+                "Chance (%) de o Nemesis aparecer a cada verificacao (10 = raro, padrao). 100 = aparece na primeira verificacao.");
+            SpawnCheckSeconds = Config.Bind("Aparecimento", "SpawnCheckSeconds", 30f,
+                "Segundos entre verificacoes de aparecimento (a cada ciclo, rola SpawnChancePercent).");
             FirstDelayMin = Config.Bind("Aparecimento", "FirstDelayMinSeconds", 30f,
-                "Primeiro aparecimento: sorteio RNG entre este minimo e FirstDelayMax.");
+                "Espera minima antes da PRIMEIRA verificacao apos entrar na partida (tecnica legada; o aparecimento agora e por chance).");
             FirstDelayMax = Config.Bind("Aparecimento", "FirstDelayMaxSeconds", 90f,
-                "Primeiro aparecimento: teto do sorteio RNG (segundos desde que entrou na partida).");
+                "Espera maxima antes da primeira verificacao (sorteio RNG).");
             IntervalMin = Config.Bind("Aparecimento", "IntervalMinSeconds", 120f,
-                "Entre uma visita e outra: sorteio RNG do minimo (segundos apos ele sumir/morrer).");
+                "Respiro minimo apos ele sumir/morrer antes de voltar a rolar a chance (segundos).");
             IntervalMax = Config.Bind("Aparecimento", "IntervalMaxSeconds", 300f,
-                "Entre uma visita e outra: teto do sorteio RNG (segundos).");
+                "Respiro maximo apos ele sumir/morrer (sorteio RNG, segundos).");
             ActiveSeconds = Config.Bind("Aparecimento", "ActiveSeconds", 90f,
                 "Quanto tempo o Nemesis fica na fase antes de sumir sozinho (0 = ate morrer ou voce sair da fase).");
             SpawnDistance = Config.Bind("Aparecimento", "SpawnDistanceMeters", 15f,
@@ -510,8 +515,21 @@ namespace MeowgicNemesis
         {
             _nextSpawnAt = _clock + Rng(min, max);
             _warned = false;
-            MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] proximo aparecimento em ~" +
-                Mathf.RoundToInt(_nextSpawnAt - _clock) + "s (sorteio RNG).");
+            MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] proxima verificacao de aparecimento em ~" +
+                Mathf.RoundToInt(_nextSpawnAt - _clock) + "s (chance " +
+                MeowgicNemesisPlugin.SpawnChancePercent.Value.ToString("0") + "%).");
+        }
+
+        // A cada SpawnCheckSeconds: rola SpawnChancePercent (padrao 10%).
+        // Acerto -> aparece; erro -> reagenda a proxima verificacao.
+        static bool RollSpawnChance()
+        {
+            float chance = Mathf.Clamp(MeowgicNemesisPlugin.SpawnChancePercent.Value, 0f, 100f);
+            float roll = UnityEngine.Random.value * 100f;
+            bool hit = roll < chance;
+            MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] verificacao de aparecimento: " +
+                roll.ToString("0.0") + "% vs chance " + chance.ToString("0") + "% -> " + (hit ? "APARECE" : "nao desta vez") + ".");
+            return hit;
         }
 
         public static void Tick()
@@ -560,12 +578,17 @@ namespace MeowgicNemesis
             {
                 if (_nextSpawnAt <= 0f) ScheduleNext(MeowgicNemesisPlugin.FirstDelayMin.Value, MeowgicNemesisPlugin.FirstDelayMax.Value);
                 float left = _nextSpawnAt - _clock;
-                if (left <= 6f && !_warned && MeowgicNemesisPlugin.AnnounceWarnings.Value)
+                if (left <= 6f && left > 0f && !_warned && MeowgicNemesisPlugin.AnnounceWarnings.Value)
                 {
                     _warned = true;
                     Toast("Um gato preto te observa das sombras...", 4f);
                 }
-                if (left <= 0f) TrySpawn(false);
+                if (left <= 0f)
+                {
+                    // verificacao vencida: 10% (config) de aparecer; senao, reagenda
+                    if (RollSpawnChance()) TrySpawn(false);
+                    else ScheduleNext(MeowgicNemesisPlugin.SpawnCheckSeconds.Value, MeowgicNemesisPlugin.SpawnCheckSeconds.Value);
+                }
                 return;
             }
 
@@ -923,7 +946,7 @@ namespace MeowgicNemesis
             {
                 if (manual) Toast("Entre numa partida (solo como host) para invocar o Nemesis.", 4f);
                 MeowgicNemesisPlugin.Log.LogWarning("[Nemesis] NetworkManager nao esta como host/servidor - sem spawn.");
-                if (!manual && _nextSpawnAt > 0f) _nextSpawnAt = _clock + 10f; // tenta de novo em 10s
+                if (!manual) _nextSpawnAt = _clock + 10f; // retry do spawn ja sorteado (nao rola a chance de novo)
                 return false;
             }
             GameObject prefab = null;
