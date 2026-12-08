@@ -1,9 +1,34 @@
-# Meowgic Meoultimate Edition 1.02
+# Meowgic Meoultimate Edition 1.03
 
-Pacote de mods BepInEx para o **Meowgic (Steam AppID 4252290)** — joystick
-Xbox completo (mover, câmera, menus e figuras dos botões), magias no solo,
-bots, fases procedurais, torre infinita com loja de buffs, criador de
-magias, o **Nemesis** e os **Pergaminhos Perdidos**.
+**O pacote definitivo de mods para o Meowgic** — jogue só no controle
+Xbox, conjure magias sem microfone, recrute bots que pulam qualquer
+quebra-cabeça, suba a torre infinita comprando buffs com ouro, enfrente
+seu próprio clone preto… e colete as histórias que outros magos-gatos
+deixaram perdidas pelo caminho.
+
+Pacote de mods BepInEx para o **Meowgic (Steam AppID 4252290)**:
+
+- **🎮 Meowstick Meoultimate — joystick Xbox completo:** mover e olhar só
+  no controle, câmera 1ª/3ª pessoa no **R3**, figuras dos botões no padrão
+  **Xbox Series** ao conectar (F11 alterna) e **menus navegáveis pelo
+  stick** (A/RT clica, D-pad rola).
+- **🪄 Magias no player solo:** voz direta via microfone (Vosk com AGC) ou
+  teclas **1–0 / F1–F6** pela pipeline real do jogo — sem servidor.
+- **🤖 Bots companheiros com parkour preciso:** seguem você, lutam com IA
+  humanizada e **pulam escadas e quebra-cabeças sem errar** (menu Insert,
+  painel de magias F10).
+- **👤 O Nemesis:** clone **totalmente preto** de você que surge em
+  intervalos aleatórios (RNG), te caça com magias de ataque e, derrotado,
+  derruba um **Pergaminho de Magia** de loot (**F12** invoca/bane).
+- **🏰 Torre infinita + loja de buffs:** cada expedição é um andar mais
+  difícil; a cada **10 andares**, buffs temporários (vida, dano,
+  projéteis, mana, velocidade) à venda por ouro.
+- **📜 Pergaminhos Perdidos:** rolos brilhantes pelas fases com **15
+  histórias originais de magos-gatos** (*Senhor dos Anéis*, *Nárnia*,
+  *Harry Potter*, *Warcraft*, *Warhammer Fantasy*) — pegar, equipar, ler
+  e reler no diário (**J**).
+- **🎲 Fases procedurais + 🧙 Criador de magias:** seeds customizadas
+  (F9) e magias novas criadas in-game (F7), aplicadas a cada partida.
 
 > 📋 Lista completa de mudanças e adições: **[CHANGELOG.md](CHANGELOG.md)**
 

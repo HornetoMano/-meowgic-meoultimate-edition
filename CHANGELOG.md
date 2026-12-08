@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.02
+# Meowgic Meoultimate Edition 1.03
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.02**.
+(Steam AppID 4252290). A versão atual é a **1.03**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 …) e o título desta lista é atualizado junto.
+> (1.01 → 1.02 → 1.03 → 1.04 …) e o título desta lista é atualizado junto.
 
 Mods que compõem o pacote:
 
@@ -21,7 +21,17 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.02 — atual
+## 1.03 — atual
+
+### 📝 Apresentação oficial do mod
+
+- Descrição de apresentação do pacote adicionada ao topo do `README.md`
+  (título, proposta e destaques dos 8 mods) — é o texto usado na página
+  do repositório/Release.
+
+---
+
+## 1.02
 
 ### 🏷️ Renomeação
 
