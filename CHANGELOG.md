@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.07
+# Meowgic Meoultimate Edition 1.08
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.07**.
+(Steam AppID 4252290). A versão atual é a **1.08**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 → 1.07 → 1.08 …) e o título desta lista é atualizado junto.
+> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 → 1.07 → 1.08 → 1.09 …) e o título desta lista é atualizado junto.
 
 Mods que compõem o pacote:
 
@@ -16,18 +16,28 @@ Mods que compõem o pacote:
 | Gerador procedural de fases | `mod-procedural/` | F9 |
 | Torre infinita (andares) + loja de buffs | `mod-torre/` | F8, Home |
 | Criador de magias | `mod-criador-magias/` | F7 |
-| **Nemesis (clone preto)** | `mod-nemesis/` | F12 |
+| **Nemesis (clone obscuro)** | `mod-nemesis/` | F12 |
 | **Pergaminhos Perdidos** | `mod-pergaminhos/` | J (diário) |
 
 ---
 
-## 1.07 — atual
+## 1.08 — atual
+
+### ✏️ Renomeação
+
+- "Clone preto" vira **"clone obscuro"** em todo o pacote: nome do plugin
+  do Nemesis (BepInEx), mensagens em tela/log ("O clone obscuro caiu!",
+  spawn), READMEs e changelog. Só texto — o gato continua o mesmo.
+
+---
+
+## 1.07
 
 ### 🏆 "VOCÊ VENCEU!" ao derrotar o Nemesis
 
 - Ao derrubar o Nemesis em combate, um banner grande e centralizado
   («VOCÊ VENCEU!») surge com fade de entrada/saída (5 s), acompanhado da
-  dica do loot («O clone preto caiu! Pegue o Pergaminho de Magia que ele
+  dica do loot («O clone obscuro caiu! Pegue o Pergaminho de Magia que ele
   derrubou.»). Sumir por tempo ou banir com F12 **não** conta como vitória.
 
 ---

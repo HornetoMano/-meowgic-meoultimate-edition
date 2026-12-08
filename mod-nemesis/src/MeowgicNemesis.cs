@@ -48,11 +48,11 @@ using UnityEngine;
 
 namespace MeowgicNemesis
 {
-    [BepInPlugin(PluginGuid, "Meowgic - Nemesis (clone preto)", PluginVersion)]
+    [BepInPlugin(PluginGuid, "Meowgic - Nemesis (clone obscuro)", PluginVersion)]
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.3.0";
+        public const string PluginVersion = "1.4.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -121,7 +121,7 @@ namespace MeowgicNemesis
             {
                 Log.LogError("[Nemesis] falha ao aplicar patches: " + ex);
             }
-            Log.LogInfo("[Nemesis] carregado. Clone preto com magias de ataque surgindo em intervalos RNG; F12 invoca/bane. Derrotado, derruba um Pergaminho de Magia (loot).");
+            Log.LogInfo("[Nemesis] carregado. Clone obscuro com magias de ataque surgindo em intervalos RNG; F12 invoca/bane. Derrotado, derruba um Pergaminho de Magia (loot).");
         }
     }
 
@@ -569,7 +569,7 @@ namespace MeowgicNemesis
             if (CurrentHp <= 0)
             {
                 Vector3 deathPos = Pos(_nemComp);
-                ShowVictory("O clone preto caiu! Pegue o Pergaminho de Magia que ele derrubou.");
+                ShowVictory("O clone obscuro caiu! Pegue o Pergaminho de Magia que ele derrubou.");
                 RemoveNemesis("derrotado em combate");
                 DropScrollAt(deathPos);
                 return;
@@ -1116,8 +1116,8 @@ namespace MeowgicNemesis
             _regenAccum = 0f;
             _strafeDir = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             _nextStrafeFlip = _clock + 2f;
-            Toast("O NEMESIS apareceu! (clone preto - magias de ataque)", 5f);
-            MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] spawnado: clone preto do gato (id rede " + _nemNetId +
+            Toast("O NEMESIS apareceu! (clone obscuro - magias de ataque)", 5f);
+            MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] spawnado: clone obscuro do gato (id rede " + _nemNetId +
                 ", vida " + CurrentHp + "/" + MaxHp + "). F12 bane; ele some sozinho apos " +
                 MeowgicNemesisPlugin.ActiveSeconds.Value + "s se nao for derrotado.");
         }

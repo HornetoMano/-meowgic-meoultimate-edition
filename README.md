@@ -1,9 +1,9 @@
-# Meowgic Meoultimate Edition 1.07
+# Meowgic Meoultimate Edition 1.08
 
 **O pacote definitivo de mods para o Meowgic** — jogue só no controle
 Xbox, conjure magias sem microfone, recrute bots que pulam qualquer
 quebra-cabeça, suba a torre infinita comprando buffs com ouro, enfrente
-seu próprio clone preto… e colete as histórias que outros magos-gatos
+seu próprio clone obscuro… e colete as histórias que outros magos-gatos
 deixaram perdidas pelo caminho.
 
 Pacote de mods BepInEx para o **Meowgic (Steam AppID 4252290)**:
@@ -213,7 +213,7 @@ replicada `GameLogic.Seed`); este mod expõe isso num menu (**`F9`**):
 
 ---
 
-## 👤 Novo: o Nemesis — clone preto que te caça (`mod-nemesis/`)
+## 👤 Novo: o Nemesis — clone obscuro que te caça (`mod-nemesis/`)
 
 Sim, dá para ter um "nemesis" no Meowgic: o mesmo spawn dos bots
 (`NetworkInstantiate` do prefab do jogador) cria um gato idêntico a você —

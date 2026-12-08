@@ -1,4 +1,4 @@
-# Meowgic — Nemesis (clone preto)
+# Meowgic — Nemesis (clone obscuro)
 
 Mod BepInEx (`MeowgicNemesis.dll`): a cada visita, um clone **totalmente
 preto** do seu gato surge nas sombras, te caça pela fase conjurando as
