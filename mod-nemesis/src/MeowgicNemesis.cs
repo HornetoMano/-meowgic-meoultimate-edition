@@ -52,7 +52,7 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.8.0";
+        public const string PluginVersion = "1.9.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -282,7 +282,9 @@ namespace MeowgicNemesis
 
         public static bool MenuGameUiPrefix(bool b)
         {
-            try { return !(b && NemesisRuntime.CloneRecentlySpawned()); } catch { return true; }
+            // Na janela do clone: IGNORA qualquer GameUI (true ou false) -
+            // o ActiveStart dele ligaria/desligaria a UI do jogador.
+            try { return !NemesisRuntime.CloneRecentlySpawned(); } catch { return true; }
         }
 
         // Clone nunca morre de queda: bloqueia ADamage com dano de queda
@@ -503,6 +505,7 @@ namespace MeowgicNemesis
         // do ActiveStart dele (Inventory.Clear/GameUI neutralizados nela).
         public static bool SpawningClone;
         static float _cloneSpawnAt = -100f;
+        public static bool GameUiForcedOffSeen;
 
         public static bool CloneRecentlySpawned()
         {
@@ -620,6 +623,19 @@ namespace MeowgicNemesis
             }
             if (_localPlayer == null) return;
 
+            // Restaura a UI do jogador (orb de mana/itens) 1s apos o spawn do
+            // clone: o ActiveStart dele pode ter mexido no Menu.UI global.
+            if (_cloneSpawnAt > 0f && _clock - _cloneSpawnAt > 1f && _clock - _cloneSpawnAt < 2f && !GameUiForcedOffSeen)
+            {
+                GameUiForcedOffSeen = true;
+                try
+                {
+                    var menuType = FindType("Menu");
+                    var m = menuType != null ? AccessTools.Method(menuType, "GameUI") : null;
+                    m?.Invoke(null, new object[] { true });
+                }
+                catch { }
+            }
             if (_pendingSpawn) TryRegisterPending();
 
             TickScrollLoot(); // o loot segue no chao mesmo com o Nemesis ja sumido
@@ -1017,7 +1033,7 @@ namespace MeowgicNemesis
             SpawningClone = true; // janela do ActiveStart do clone (Inventory/GameUI)
             try { ok = _mNetInstantiate != null && (bool)_mNetInstantiate.Invoke(null, new object[] { prefab, pos, Quaternion.identity }); }
             catch (Exception ex) { MeowgicNemesisPlugin.Log.LogError("[Nemesis] NetworkInstantiate falhou: " + ex.Message); }
-            finally { SpawningClone = false; _cloneSpawnAt = _clock; }
+            finally { SpawningClone = false; _cloneSpawnAt = _clock; GameUiForcedOffSeen = false; }
             if (!ok)
             {
                 MeowgicNemesisPlugin.Log.LogError("[Nemesis] nao consegui spawnar o Nemesis.");

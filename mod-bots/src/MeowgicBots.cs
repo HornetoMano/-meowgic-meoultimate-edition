@@ -38,7 +38,7 @@ namespace MeowgicBots
     public class MeowgicBotsPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.bots";
-        public const string PluginVersion = "1.6.0";
+        public const string PluginVersion = "1.7.0";
 
         internal static ManualLogSource Log;
         internal static MeowgicBotsPlugin PluginInstance;
@@ -158,7 +158,8 @@ namespace MeowgicBots
 
         public static bool MenuGameUiPrefix(bool b)
         {
-            try { return !(b && BotsRuntime.SpawningBot); } catch { return true; }
+            // Na janela do clone: IGNORA qualquer GameUI (true ou false).
+            try { return !BotsRuntime.SpawningBot; } catch { return true; }
         }
 
         // Bot nunca morre de queda: bloqueia ADamage de queda so para bots.
@@ -233,6 +234,8 @@ namespace MeowgicBots
         static int _lastTickFrame = -1;
         static bool _pendingSpawn;
         static float _nextScan, _nextPanelRefresh;
+        static float _botSpawnAt = -100f;
+        static bool _uiRestoredAfterSpawn = true;
         static string _sceneName = "";
         static readonly string[] BotNames = { "Bot Bolota", "Bot Mimi", "Bot Luna" };
 
@@ -390,6 +393,18 @@ namespace MeowgicBots
                 MeowgicBotsPlugin.Log.LogInfo("[Bots] cena mudou para '" + scene + "': lista de bots reiniciada.");
             }
 
+            // Restaura a UI do jogador (orb de mana/itens) apos o spawn do bot.
+            if (_botSpawnAt > 0f && Time.time - _botSpawnAt > 1f && Time.time - _botSpawnAt < 3f && !_uiRestoredAfterSpawn)
+            {
+                _uiRestoredAfterSpawn = true;
+                try
+                {
+                    var menuType = FindType("Menu");
+                    var m = menuType != null ? AccessTools.Method(menuType, "GameUI") : null;
+                    m?.Invoke(null, new object[] { true });
+                }
+                catch { }
+            }
             object p = ActivePlayer();
             bool playerChanged = !ReferenceEquals(p, _localPlayer);
             _localPlayer = p;
@@ -485,7 +500,7 @@ namespace MeowgicBots
             SpawningBot = true; // janela do ActiveStart do bot (Inventory/GameUI)
             try { ok = _mNetInstantiate != null && (bool)_mNetInstantiate.Invoke(null, new object[] { prefab, pos, Quaternion.identity }); }
             catch (Exception ex) { MeowgicBotsPlugin.Log.LogError("[Bots] NetworkInstantiate falhou: " + ex.Message); }
-            finally { SpawningBot = false; }
+            finally { SpawningBot = false; _botSpawnAt = Time.time; _uiRestoredAfterSpawn = false; }
             if (!ok)
             {
                 MeowgicBotsPlugin.Log.LogError("[Bots] nao consegui spawnar o bot (NetworkInstantiate retornou false).");

@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.13
+# Meowgic Meoultimate Edition 1.14
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.13**.
+(Steam AppID 4252290). A versão atual é a **1.14**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (… → 1.11 → 1.12 → 1.13 → 1.14 …) e o título desta lista é atualizado junto.
+> (… → 1.12 → 1.13 → 1.14 → 1.15 …) e o título desta lista é atualizado junto.
 > A 1.1 sucede a 1.08 (1.09 não foi publicada).
 > **Instaladores:** a cada atualização, recompilar SEMPRE o instalador
 > Windows (`.exe`) e o Linux (`.run` + `install-linux.sh`) — ver
@@ -25,7 +25,24 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.13 — atual
+## 1.14 — atual
+
+### 🐛 Orb de mana ainda sumindo ao spawnar clone
+
+- O prefixo de `Menu.GameUI` só bloqueava `GameUI(true)`; o
+  `ActiveStart` do clone também podia chamar `GameUI(false)` (e refez a
+  UI via `RequestNetworkVariablesUpdate`), derrubando o orb de mana/itens
+  do jogador mesmo com o `Inventory.Clear` neutralizado. Agora **qualquer**
+  `GameUI` é ignorado na janela de spawn (bots e Nemesis) e a UI do
+  jogador é **restaurada** (`GameUI(true)`) ~1 s após o spawn do clone.
+- **Bots e casts:** no log da sessão os bots conjuravam normalmente — o
+  "pararam de castar" era o sintoma da mesma janela (UI/inventário
+  mexidos no spawn zeravam o contexto de cast). Sem a interferência, o cast
+  volta ao normal (o pipeline `FireFireball` não foi tocado nesta correção).
+
+---
+
+## 1.13
 
 ### 🐛 Mana/itens sumindo, marcador de vida e bots de queda
 
