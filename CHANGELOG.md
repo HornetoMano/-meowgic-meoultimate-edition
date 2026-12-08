@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.04
+# Meowgic Meoultimate Edition 1.05
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.04**.
+(Steam AppID 4252290). A versão atual é a **1.05**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 …) e o título desta lista é atualizado junto.
+> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 …) e o título desta lista é atualizado junto.
 
 Mods que compõem o pacote:
 
@@ -21,7 +21,24 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.04 — atual
+## 1.05 — atual
+
+### 🎮 Controle no menu principal do jogo
+
+- No **menu principal** (título), o controle navega pelos botões do jogo
+  (`Menu.buttons`) via seleção do `EventSystem`: **D-pad ▲▼ ou flick do
+  stick** sobe/desce entre os botões (com wrap, só nos visíveis) e
+  **A/RT confirma** o selecionado (`onClick.Invoke()`), selecionando o
+  primeiro botão ao abrir. Loga `menu principal detectado` uma vez por abertura.
+- O tick de menu agora roda também do `Update()` do plugin (cena inicial),
+  com guarda de frame contra tick duplo.
+- Settings aberto a partir do principal volta ao cursor virtual (a
+  navegação por seleção é só para os botões principais); os demais menus
+  (pausa, settings, menus dos mods) seguem com stick = cursor, A = clique.
+
+---
+
+## 1.04
 
 ### 🐛 Correções (playtest)
 

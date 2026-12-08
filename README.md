@@ -1,4 +1,4 @@
-# Meowgic Meoultimate Edition 1.04
+# Meowgic Meoultimate Edition 1.05
 
 **O pacote definitivo de mods para o Meowgic** — jogue só no controle
 Xbox, conjure magias sem microfone, recrute bots que pulam qualquer
@@ -10,8 +10,9 @@ Pacote de mods BepInEx para o **Meowgic (Steam AppID 4252290)**:
 
 - **🎮 Meowstick Meoultimate — joystick Xbox completo:** mover e olhar só
   no controle, câmera 1ª/3ª pessoa no **R3**, figuras dos botões no padrão
-  **Xbox Series** ao conectar (F11 alterna) e **menus navegáveis pelo
-  stick** (A/RT clica, D-pad rola).
+  **Xbox Series** ao conectar (F11 alterna), **menu principal navegável
+  pelo controle** (D-pad/stick seleciona, A confirma) e menus pelo stick
+  como cursor (A/RT clica, D-pad rola).
 - **🪄 Magias no player solo:** voz direta via microfone (Vosk com AGC) ou
   teclas **1–0 / F1–F6** pela pipeline real do jogo — sem servidor.
 - **🤖 Bots companheiros com parkour preciso:** seguem você, lutam com IA

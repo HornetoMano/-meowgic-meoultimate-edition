@@ -53,7 +53,7 @@ namespace MeowgicXboxJoystick
     public class MeowgicXboxJoystickPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.xboxjoystick";
-        public const string PluginVersion = "1.04";
+        public const string PluginVersion = "1.05";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CfgEnabled;
@@ -137,7 +137,7 @@ namespace MeowgicXboxJoystick
             {
                 Log.LogError("[XboxJoystick] falha ao aplicar patches: " + ex);
             }
-            Log.LogInfo("[XboxJoystick] carregado. Mapeamento: stick esq=mover, stick dir=camera, R3=trocar camera, A=pular, L3/borda=correr, X=interagir, Y/RB=usar, B=soltar, LB=ponteiro, Share=push-to-talk, Start=Esc. Figuras dos botoes: HUD ao conectar (F11 alterna). Menus: stick direito = cursor, A/RT = clique.");
+            Log.LogInfo("[XboxJoystick] carregado. Mapeamento: stick esq=mover, stick dir=camera, R3=trocar camera, A=pular, L3/borda=correr, X=interagir, Y/RB=usar, B=soltar, LB=ponteiro, Share=push-to-talk, Start=Esc. Figuras dos botoes: HUD ao conectar (F11 alterna). Menus: stick direito = cursor, A/RT = clique; menu principal: D-pad/stick seleciona, A confirma.");
         }
 
         static Type FindGameType(string name)
@@ -205,6 +205,10 @@ namespace MeowgicXboxJoystick
                 Joy.RumbleUntil = 0f;
                 try { gp?.SetMotorSpeeds(0f, 0f); } catch { }
             }
+            // menu principal (titulo): o Update do plugin roda na cena inicial,
+            // entao o cursor/navegacao de menu tambem e tickado daqui (guarda de
+            // frame dentro de TickMenuCursor evita tick duplo com o HUD).
+            try { PromptHudBehaviour.TickMenuCursor(); } catch { }
         }
     }
 
@@ -285,6 +289,111 @@ namespace MeowgicXboxJoystick
                     if (LegacyButton(i, false)) return true;
                 return false;
             }
+        }
+
+        // ---- menu principal do jogo (Menu.buttons + EventSystem) ----------
+        static Type _menuType, _settingsType, _esType;
+        static MethodInfo _mMenuActive, _mSettingsActive;
+        static FieldInfo _fMenuInstance, _fMenuButtons;
+        static PropertyInfo _esCurrentGet;
+        static MethodInfo _esSelectedGet, _esSelectedSet;
+        static bool _menuCacheTried;
+
+        static Type FindTypeByFullName(string fullName)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type[] ts;
+                try { ts = asm.GetTypes(); } catch { continue; }
+                foreach (var t in ts) if (t.FullName == fullName) return t;
+            }
+            return null;
+        }
+
+        static void EnsureMenuCache()
+        {
+            if (_menuCacheTried) return;
+            _menuCacheTried = true;
+            try
+            {
+                _menuType = FindTypeByFullName("Menu");
+                if (_menuType != null)
+                {
+                    _mMenuActive = AccessTools.Method(_menuType, "Active");
+                    _fMenuInstance = AccessTools.Field(_menuType, "instance");
+                    _fMenuButtons = AccessTools.Field(_menuType, "buttons");
+                }
+                _settingsType = FindTypeByFullName("Settings");
+                if (_settingsType != null) _mSettingsActive = AccessTools.Method(_settingsType, "Active");
+                _esType = FindTypeByFullName("UnityEngine.EventSystems.EventSystem");
+                if (_esType != null)
+                {
+                    _esCurrentGet = _esType.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
+                    var inst = _esType.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+                    foreach (var p in inst)
+                    {
+                        if (p.Name == "currentSelectedGameObject") { _esSelectedGet = p.GetGetMethod(); _esSelectedSet = p.GetSetMethod(); }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static bool GameMenuActive()
+        {
+            EnsureMenuCache();
+            try { return _mMenuActive != null && (bool)_mMenuActive.Invoke(null, null); }
+            catch { return false; }
+        }
+
+        public static bool SettingsMenuActive()
+        {
+            EnsureMenuCache();
+            try { return _mSettingsActive != null && (bool)_mSettingsActive.Invoke(null, null); }
+            catch { return false; }
+        }
+
+        public static object[] MainMenuButtons()
+        {
+            EnsureMenuCache();
+            try
+            {
+                if (_fMenuInstance == null || _fMenuButtons == null) return null;
+                object inst = _fMenuInstance.GetValue(null);
+                if (inst == null) return null;
+                var arr = _fMenuButtons.GetValue(inst) as Array;
+                if (arr == null) return null;
+                var list = new List<object>();
+                foreach (var o in arr) if (o != null) list.Add(o);
+                return list.ToArray();
+            }
+            catch { return null; }
+        }
+
+        public static void SetUiSelected(GameObject go)
+        {
+            EnsureMenuCache();
+            try
+            {
+                if (_esCurrentGet == null || _esSelectedSet == null) return;
+                object es = _esCurrentGet.GetValue(null, null);
+                if (es != null) _esSelectedSet.Invoke(es, new object[] { go });
+            }
+            catch { }
+        }
+
+        public static void InvokeButtonClick(object button)
+        {
+            try
+            {
+                if (button == null) return;
+                var prop = button.GetType().GetProperty("onClick", BindingFlags.Public | BindingFlags.Instance);
+                object evt = prop != null ? prop.GetValue(button, null) : null;
+                if (evt == null) return;
+                var inv = evt.GetType().GetMethod("Invoke", Type.EmptyTypes);
+                inv?.Invoke(evt, null);
+            }
+            catch { }
         }
 
         // Chamado todo frame pelo HUD: loga UMA vez a cada conexao (a v1.0
@@ -669,6 +778,11 @@ namespace MeowgicXboxJoystick
         static bool _nativeCursorFailed, _cursorInit, _clickHeld, _wheelUpWas, _wheelDownWas, _isFlipY;
         static float _cvx, _cvy;
         static int _cursorFailCount;
+        static int _lastCursorFrame = -1;
+        // navegacao do menu principal (selecao EventSystem)
+        static bool _menuWasOpen;
+        static int _selIndex = -1, _navBandY;
+        static bool _navUpWas, _navDownWas, _aWas;
 
         static void WheelEdge(bool pressedNow, ref bool was, int delta)
         {
@@ -676,21 +790,104 @@ namespace MeowgicXboxJoystick
             was = pressedNow;
         }
 
-        void TickMenuCursor()
+        // Menu principal do jogo: D-pad/stick sobe-desce a selecao entre os
+        // Menu.buttons (EventSystem) e A/RT confirma o selecionado - sem
+        // depender do cursor do SO (que o proprio jogo esconde/liga).
+        static int MainNavFirstActive(object[] btns)
         {
+            for (int i = 0; i < btns.Length; i++)
+            {
+                var c = btns[i] as Component;
+                if (c != null && c.gameObject.activeInHierarchy) return i;
+            }
+            return btns.Length > 0 ? 0 : -1;
+        }
+
+        static void MainNavApplySel(object[] btns)
+        {
+            if (btns == null || btns.Length == 0 || _selIndex < 0 || _selIndex >= btns.Length) return;
+            var c = btns[_selIndex] as Component;
+            if (c != null) Joy.SetUiSelected(c.gameObject);
+        }
+
+        static void MainNavMove(object[] btns, int delta)
+        {
+            if (btns == null || btns.Length == 0) return;
+            int n = btns.Length;
+            int start = _selIndex < 0 ? MainNavFirstActive(btns) : _selIndex;
+            for (int step = 1; step <= n; step++)
+            {
+                int idx = ((start + delta * step) % n + n) % n;
+                var c = btns[idx] as Component;
+                if (c != null && c.gameObject.activeInHierarchy) { _selIndex = idx; break; }
+                if (step == n) _selIndex = idx;
+            }
+            MainNavApplySel(btns);
+        }
+
+        static void TickMainMenuNav(Gamepad gp, Vector2 rs)
+        {
+            var btns = Joy.MainMenuButtons();
+            if (btns == null || btns.Length == 0) return;
+            if (!_menuWasOpen)
+            {
+                _menuWasOpen = true;
+                _selIndex = MainNavFirstActive(btns);
+                _navBandY = 0; _navUpWas = false; _navDownWas = false; _aWas = false;
+                MainNavApplySel(btns);
+                try { MeowgicXboxJoystickPlugin.Log.LogInfo("[XboxJoystick] menu principal detectado: navegacao por selecao ligada (D-pad/stick muda, A confirma)."); } catch { }
+            }
+            // D-pad (bordas)
+            bool upNow = false, downNow = false;
+            if (gp != null)
+            {
+                try { upNow = gp.dpad.up.wasPressedThisFrame; downNow = gp.dpad.down.wasPressedThisFrame; } catch { }
+            }
+            if (upNow && !_navUpWas) MainNavMove(btns, -1);
+            if (downNow && !_navDownWas) MainNavMove(btns, 1);
+            _navUpWas = upNow; _navDownWas = downNow;
+            // stick vertical com histerese (flick)
+            int band = rs.y > 0.55f ? 1 : (rs.y < -0.55f ? -1 : 0);
+            if (band != 0 && _navBandY == 0) MainNavMove(btns, band > 0 ? -1 : 1);
+            if (Mathf.Abs(rs.y) < 0.35f) _navBandY = 0; else if (band != 0) _navBandY = band;
+            // A / RT confirma o selecionado
+            bool held = false;
+            if (gp != null)
+            {
+                try { held = gp.buttonSouth.isPressed || gp.rightTrigger.ReadValue() > 0.35f; } catch { }
+            }
+            if (!held) { try { held = Joy.SouthHeld(); } catch { } }
+            if (held && !_aWas && _selIndex >= 0 && _selIndex < btns.Length)
+            {
+                Joy.InvokeButtonClick(btns[_selIndex]);
+                try { MeowgicXboxJoystickPlugin.Log.LogInfo("[XboxJoystick] menu principal: botao selecionado acionado pelo controle."); } catch { }
+            }
+            _aWas = held;
+        }
+
+        internal static void TickMenuCursor()
+        {
+            if (_lastCursorFrame == Time.frameCount) return; // plugin Update + HUD Update chamam no mesmo frame
+            _lastCursorFrame = Time.frameCount;
             if (_nativeCursorFailed) return;
             try
             {
                 if (MeowgicXboxJoystickPlugin.CfgMenuCursor == null || !MeowgicXboxJoystickPlugin.CfgMenuCursor.Value) return;
-                bool menuOpen = false;
-                try { menuOpen = Cursor.visible || Time.timeScale <= 0f; } catch { }
-                if (!menuOpen) { _cursorInit = false; _clickHeld = false; return; }
+                bool mainMenu = false, settingsOpen = false;
+                try { mainMenu = Joy.GameMenuActive(); settingsOpen = mainMenu && Joy.SettingsMenuActive(); } catch { }
+                bool mainNav = mainMenu && !settingsOpen;
+                bool menuOpen = mainNav;
+                try { menuOpen = menuOpen || Cursor.visible || Time.timeScale <= 0f; } catch { }
+                if (!menuOpen) { _cursorInit = false; _clickHeld = false; _menuWasOpen = false; _aWas = false; return; }
                 var gp = Joy.Gamepad;
                 if (gp == null && !Joy.Connected) return;
 
                 Vector2 rs = gp != null ? Joy.RadialDeadzone(gp.rightStick.ReadValue(), 0.15f) : Vector2.zero;
                 if (rs.magnitude < 0.05f && gp != null)
                     rs = Joy.RadialDeadzone(gp.leftStick.ReadValue(), 0.15f) * 0.85f;
+
+                if (mainNav) TickMainMenuNav(gp, rs);
+                else _menuWasOpen = false;
 
                 // Coordenadas internas LEGACY (origem inferior-esquerda, como
                 // Input.mousePosition). O warp do InputSystem pode ter origem
@@ -762,14 +959,16 @@ namespace MeowgicXboxJoystick
                     try { held = gp.buttonSouth.isPressed || gp.rightTrigger.ReadValue() > 0.35f; } catch { }
                 }
                 if (!held) { try { held = Joy.SouthHeld(); } catch { } }
-                if (held && !_clickHeld)
+                // No menu principal o A confirma o botao SELECIONADO (TickMainMenuNav);
+                // o clique do SO fica para os demais menus (pausa/settings/mod menus).
+                if (!mainNav && held && !_clickHeld)
                 {
                     mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); // LEFTDOWN
                     mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); // LEFTUP
                 }
                 _clickHeld = held;
 
-                if (gp != null)
+                if (!mainNav && gp != null)
                 {
                     try
                     {
