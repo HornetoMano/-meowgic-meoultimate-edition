@@ -1,10 +1,11 @@
-# Meowgic Meoultimate Edition 1.08
+# Meowgic Meoultimate Edition 1.1
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.08**.
+(Steam AppID 4252290). A versão atual é a **1.1**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 → 1.07 → 1.08 → 1.09 …) e o título desta lista é atualizado junto.
+> (… → 1.08 → 1.09 → 1.1 → 1.11 …) e o título desta lista é atualizado junto.
+> A 1.1 sucede a 1.08 (1.09 não foi publicada).
 
 Mods que compõem o pacote:
 
@@ -21,7 +22,41 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.08 — atual
+## 1.1 — atual
+
+### 🔍 Auditoria de conflitos (8 mods juntos)
+
+- **Procedural × Torre (builder):** os dois escalam `MaxEnemies`/
+  `lengthMin/Max` no mesmo `OnEnable`. O procedural agora captura os
+  originais **no início do prefixo** (antes da torre escalar) e guarda
+  referência viva do objeto — nunca restaura para valor já escalado, e ID
+  reusado após troca de cena recaptura. (A torre já tinha a mesma guarda.)
+- **Bots × Nemesis:** bots não miram mais no clone obscuro (ele entra no
+  `AllEnemies()` por ser jogador) — detecção por nome `NEMESIS`/jogador,
+  sem gastar casts nele.
+- **Solo × Nemesis (friendly-fire):** a compensação de dano numérico do
+  Nemesis agora usa chave unificada `owner:N:InstanceID` e o solo registra
+  o projétil compensado (`MarkCompensated`) — um projétil entre jogadores
+  é compensado **uma vez só**, e o bloqueio de efeito/queimadura do solo
+  continua valendo.
+- **Sem conflito:** patches em `UpdateAxis/GetAxis` são por instância
+  (cada mod ignora os outros personagens) e em `ActiveUpdate` apenas leem;
+  `IsMagicButton` (solo × criador) e `GetKey*` (joystick) são aditivos.
+
+### 👤 Nemesis agressivo + pergaminhos sem marcador na mana
+
+- **Nemesis mais agressivo** (`AggressiveMode`, padrão ligado): rajada de
+  `CastVolleyCount` magias por cast (padrão 3, stamina por tiro), persegue
+  até 3× o alcance de cast e **cola no jogador** (sem strafe de recuo),
+  mira com erro quase zero, primeiro cast 0,7 s após aparecer, intervalo
+  1,7 s/95%, velocidade ×1,18, virada 300°/s e 1ª visita mais cedo
+  (30–90 s). Desligar volta ao comportamento anterior.
+- **Pergaminhos:** removido o marcador "J: diário • lidos X/15" do canto
+  inferior direito (sobre o círculo de mana). O diário continua na tecla J.
+
+---
+
+## 1.08
 
 ### ✏️ Renomeação
 

@@ -37,7 +37,7 @@ namespace MeowgicPergaminhos
     public class MeowgicPergaminhosPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.pergaminhos";
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "1.1.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -662,14 +662,8 @@ namespace MeowgicPergaminhos
                         var r = new Rect(10, Screen.height * 0.56f, 450, 34);
                         GUI.Box(r, PergaminhosRuntime.HintText);
                     }
-                    else if (MeowgicPergaminhosPlugin.ShowHudHint.Value)
-                    {
-                        string keyName = "J";
-                        try { keyName = MeowgicPergaminhosPlugin.KeyJournal.Value.ToString(); } catch { }
-                        if (keyName.Contains("KeyCode.")) keyName = keyName.Replace("KeyCode.", "");
-                        var r = new Rect(Screen.width - 320, Screen.height - 42, 310, 32);
-                        GUI.Box(r, keyName + ": diario  •  lidos " + PergaminhosRuntime.ReadCount + "/" + PergaminhosRuntime.TotalStories);
-                    }
+                    // (marcador de pergaminhos removido do canto da mana:
+                    // o diario continua na tecla J, com o aviso a esquerda)
                 }
                 string t = PergaminhosRuntime.ToastText;
                 if (!string.IsNullOrEmpty(t) && Time.time <= PergaminhosRuntime.ToastUntil)

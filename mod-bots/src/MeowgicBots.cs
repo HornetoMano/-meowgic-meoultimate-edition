@@ -38,7 +38,7 @@ namespace MeowgicBots
     public class MeowgicBotsPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.bots";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.5.0";
 
         internal static ManualLogSource Log;
         internal static MeowgicBotsPlugin PluginInstance;
@@ -762,17 +762,55 @@ namespace MeowgicBots
             return e != null && ((Component)e) != null;
         }
 
+        // O Nemesis e um ControllerPlayerCharacter no AllEnemies(): sem este
+        // filtro os bots gastavam casts nele (e, com o anti-friendly-fire do
+        // solo desligado, o machucavam como inimigo). Bots nao miram nele.
+        static bool IsNemesisObject(object o)
+        {
+            try
+            {
+                var comp = o as Component;
+                if (comp == null) return false;
+                if (_botIds.Contains(comp.GetInstanceID())) return true;
+                var tn = comp.gameObject.name ?? "";
+                if (tn.IndexOf("Container", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                if (_fPlayerName != null)
+                {
+                    object nameObj = null;
+                    try { nameObj = _fPlayerName.GetValue(comp); } catch { }
+                    if (nameObj != null)
+                    {
+                        string nm = null;
+                        try
+                        {
+                            var prop = nameObj.GetType().GetProperty("text");
+                            if (prop != null) nm = prop.GetValue(nameObj, null) as string;
+                        }
+                        catch { }
+                        if (!string.IsNullOrEmpty(nm) && nm.IndexOf("NEMESIS", StringComparison.OrdinalIgnoreCase) >= 0)
+                            return true;
+                        // tambem: jogador (nao-bot) tem o componente de nome;
+                        // inimigo nao. Sem nome NEMESIS, continua sendo jogador.
+                        return true;
+                    }
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
         static object PickTarget(Bot b, Vector3 myPos, bool human)
         {
             if (!MeowgicBotsPlugin.CastingEnabled.Value) { b.TargetEnemy = null; return null; }
             object kept = b.TargetEnemy;
+            if (kept != null && IsNemesisObject(kept)) { kept = null; b.TargetEnemy = null; b.AimSince = 0f; }
             if (human && EnemyAlive(kept) && Time.time < b.NextRetarget
                 && Vector3.Distance(myPos, Pos(kept)) <= MeowgicBotsPlugin.CastRange.Value * 1.3f)
                 return kept;
             object best = null; float bestD = float.MaxValue;
             foreach (var e in AllEnemies())
             {
-                if (e == null) continue;
+                if (e == null || IsNemesisObject(e)) continue;
                 float d = Vector3.Distance(myPos, Pos(e));
                 if (d < bestD) { bestD = d; best = e; }
             }

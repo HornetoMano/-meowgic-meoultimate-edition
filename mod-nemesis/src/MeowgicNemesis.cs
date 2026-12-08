@@ -52,7 +52,7 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.5.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -62,6 +62,8 @@ namespace MeowgicNemesis
         internal static ConfigEntry<float> ActiveSeconds;
         internal static ConfigEntry<float> SpawnDistance;
         internal static ConfigEntry<float> CombatDistance, CastRange, CastInterval, CastChance;
+        internal static ConfigEntry<int> CastVolleyCount;
+        internal static ConfigEntry<bool> AggressiveMode;
         internal static ConfigEntry<float> MoveSpeedFactor, TurnSpeed;
         internal static ConfigEntry<float> RegenPercent;
         internal static ConfigEntry<int> HealthBonus;
@@ -77,9 +79,9 @@ namespace MeowgicNemesis
             Enabled = Config.Bind("Geral", "Enabled", true, "Liga/desliga o mod inteiro.");
             KeySpawnNow = Config.Bind("Geral", "SpawnNowKey", new KeyboardShortcut(KeyCode.F12),
                 "Tecla que invoca o Nemesis na hora (se ele estiver ativo, bane/some com ele).");
-            FirstDelayMin = Config.Bind("Aparecimento", "FirstDelayMinSeconds", 45f,
+            FirstDelayMin = Config.Bind("Aparecimento", "FirstDelayMinSeconds", 30f,
                 "Primeiro aparecimento: sorteio RNG entre este minimo e FirstDelayMax.");
-            FirstDelayMax = Config.Bind("Aparecimento", "FirstDelayMaxSeconds", 120f,
+            FirstDelayMax = Config.Bind("Aparecimento", "FirstDelayMaxSeconds", 90f,
                 "Primeiro aparecimento: teto do sorteio RNG (segundos desde que entrou na partida).");
             IntervalMin = Config.Bind("Aparecimento", "IntervalMinSeconds", 120f,
                 "Entre uma visita e outra: sorteio RNG do minimo (segundos apos ele sumir/morrer).");
@@ -89,14 +91,18 @@ namespace MeowgicNemesis
                 "Quanto tempo o Nemesis fica na fase antes de sumir sozinho (0 = ate morrer ou voce sair da fase).");
             SpawnDistance = Config.Bind("Aparecimento", "SpawnDistanceMeters", 15f,
                 "Distancia (m) do jogador onde ele surge (atras/de lado, com visada preferencial).");
-            CombatDistance = Config.Bind("Combate", "CombatDistanceMeters", 7f,
+            AggressiveMode = Config.Bind("Combate", "AggressiveMode", true,
+                "Modo agressivo: rajada de CastVolleyCount magias por cast, persegue sem abrir distancia, mira com erro quase zero e primeiro cast rapido apos aparecer. false = comportamento anterior.");
+            CastVolleyCount = Config.Bind("Combate", "CastVolleyCount", 3,
+                "Quantas magias de ataque ele dispara em rajada a cada cast (1 = tiro unico antigo).");
+            CombatDistance = Config.Bind("Combate", "CombatDistanceMeters", 5f,
                 "Distancia de conforto do duelo: ele mantem ~isto do alvo, strafando.");
-            CastRange = Config.Bind("Combate", "CastRangeMeters", 32f, "Alcance (m) das magias de ataque dele.");
-            CastInterval = Config.Bind("Combate", "CastIntervalSeconds", 2.4f, "Segundos entre conjuracoes dele.");
-            CastChance = Config.Bind("Combate", "CastChancePercent", 85f, "Chance (%) de conjurar a cada intervalo vencido.");
-            MoveSpeedFactor = Config.Bind("Combate", "MoveSpeedFactor", 1.05f, "Multiplica a velocidade dele (1.0 = igual ao gato).");
-            TurnSpeed = Config.Bind("Combate", "TurnSpeedDegPerSec", 220f, "Velocidade maxima de virada dele (graus/s).");
-            RegenPercent = Config.Bind("Combate", "RegenPercentPerSecond", 0.4f,
+            CastRange = Config.Bind("Combate", "CastRangeMeters", 42f, "Alcance (m) das magias de ataque dele.");
+            CastInterval = Config.Bind("Combate", "CastIntervalSeconds", 1.7f, "Segundos entre rajadas dele.");
+            CastChance = Config.Bind("Combate", "CastChancePercent", 95f, "Chance (%) de conjurar a cada intervalo vencido.");
+            MoveSpeedFactor = Config.Bind("Combate", "MoveSpeedFactor", 1.18f, "Multiplica a velocidade dele (1.0 = igual ao gato).");
+            TurnSpeed = Config.Bind("Combate", "TurnSpeedDegPerSec", 300f, "Velocidade maxima de virada dele (graus/s).");
+            RegenPercent = Config.Bind("Combate", "RegenPercentPerSecond", 0.7f,
                 "Regen dele (% da vida maxima/segundo) enquanto vivo.");
             HealthBonus = Config.Bind("Combate", "HealthBonus", 60,
                 "Vida extra alem da defaultHealth do gato (60 = morre com 160 de vida). 0 = vida normal do gato.");
@@ -307,7 +313,7 @@ namespace MeowgicNemesis
         static float _strafeDir = 1f, _nextStrafeFlip;
         static float _nextSoloFFCheck;
         static bool _soloFFActive;
-        static readonly HashSet<int> _compensated = new HashSet<int>();
+        static readonly HashSet<int> _compensated = new HashSet<int>(); // hashes "owner:N:fbId" (uniao com o mod solo)
 
         public static bool Active { get { return _nemComp != null; } }
         public static float NextSpawnIn { get { return _nextSpawnAt > 0f ? _nextSpawnAt - _clock : -1f; } }
@@ -1112,7 +1118,7 @@ namespace MeowgicNemesis
             Vector3 toPlayer = Pos(_localPlayer) - Pos(cpc); toPlayer.y = 0;
             _yawDeg = toPlayer.sqrMagnitude > 0.01f ? Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg : 0f;
             _spawnedAt = _clock;
-            _nextCast = _clock + 1.6f; // tempo de aparecer antes do primeiro cast
+            _nextCast = _clock + (MeowgicNemesisPlugin.AggressiveMode.Value ? 0.7f : 1.6f); // tempo de aparecer antes do primeiro cast
             _regenAccum = 0f;
             _strafeDir = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             _nextStrafeFlip = _clock + 2f;
@@ -1168,10 +1174,12 @@ namespace MeowgicNemesis
             bool playerAlive = Hp(_localPlayer) > 0;
             float distPlayer = Vector3.Distance(myPos, playerPos);
 
+            bool aggressive = MeowgicNemesisPlugin.AggressiveMode.Value;
             object target = null;
             Vector3 targetPos;
             bool targetIsPlayer = false;
-            if (playerAlive && distPlayer <= MeowgicNemesisPlugin.CastRange.Value * 1.6f)
+            float chaseRange = MeowgicNemesisPlugin.CastRange.Value * (aggressive ? 3f : 1.6f);
+            if (playerAlive && distPlayer <= chaseRange)
             {
                 target = _localPlayer; targetPos = playerPos; targetIsPlayer = true;
             }
@@ -1194,8 +1202,9 @@ namespace MeowgicNemesis
             }
             float radial = Mathf.Clamp((dist - preferred) * 0.3f, -0.7f, 1f);
             Vector2 axis = new Vector2(_strafeDir * 0.55f, radial) * MeowgicNemesisPlugin.MoveSpeedFactor.Value;
-            // longe demais do alvo: corre pra cima dele (sem strafe)
-            if (!targetIsPlayer || dist > preferred + 18f) axis = new Vector2(0f, 1f) * MeowgicNemesisPlugin.MoveSpeedFactor.Value;
+            // agressivo: cola no alvo (sem abrir distancia); longe: corre pra cima
+            if (!targetIsPlayer || dist > preferred + 18f || (aggressive && targetIsPlayer && dist > preferred + 2.5f))
+                axis = new Vector2(0f, 1f) * MeowgicNemesisPlugin.MoveSpeedFactor.Value;
             if (axis.magnitude > 1f) axis = axis.normalized;
             _axisLocal = axis;
 
@@ -1273,24 +1282,35 @@ namespace MeowgicNemesis
                     if (stamina >= cost) candidates.Add(i);
                 }
                 if (candidates.Count == 0) return;
-                int idx = candidates[UnityEngine.Random.Range(0, candidates.Count)];
-                var chosen = arr.GetValue(idx);
                 int owner = _nemNetId;
                 if (owner < 0 && _mGetNetworkId != null)
                 {
                     try { owner = (int)_mGetNetworkId.Invoke(_nemComp, null); _nemNetId = owner; } catch { }
                 }
-                Vector3 spawnPos = Pos(_nemComp) + Vector3.up * 1.2f + Quaternion.Euler(0, _yawDeg, 0) * Vector3.forward * 0.5f;
+                bool aggr = MeowgicNemesisPlugin.AggressiveMode.Value;
+                int volley = aggr ? Mathf.Clamp(MeowgicNemesisPlugin.CastVolleyCount.Value, 1, 6) : 1;
+                float aimErr = aggr ? 0.6f : 2f;
+                Vector3 spawnBase = Pos(_nemComp) + Vector3.up * 1.2f + Quaternion.Euler(0, _yawDeg, 0) * Vector3.forward * 0.5f;
                 Vector3 aimPos = Pos(target) + Vector3.up * 0.5f;
-                Vector3 dir = (aimPos - spawnPos).normalized;
-                float errYaw = UnityEngine.Random.Range(-1f, 1f) * 2f;
-                float errPitch = UnityEngine.Random.Range(-1f, 1f) * 1f;
-                dir = Quaternion.Euler(errPitch, errYaw, 0f) * dir;
-                _mFireFireball?.Invoke(_nemComp, new object[] { owner, idx, spawnPos, dir });
-                int cost2 = FireballInt(chosen, "stamina", 0);
-                if (cost2 > 0) _mAddStamina?.Invoke(_nemComp, new object[] { -cost2 });
-                MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] conjurou '" + (FireballStr(chosen, "spell") ?? "?") +
-                    "' (dano " + FireballInt(chosen, "damage", 0) + ") " + (targetIsPlayer ? "em voce" : "num inimigo") + ".");
+                for (int v = 0; v < volley; v++)
+                {
+                    // stamina fresca a cada tiro da rajada (pode encurtar a rajada)
+                    if (_fStamina != null) { try { stamina = (float)_fStamina.GetValue(_nemComp); } catch { } }
+                    int idx = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+                    var chosen = arr.GetValue(idx);
+                    int cost2 = FireballInt(chosen, "stamina", 0);
+                    if (stamina < cost2) break;
+                    Vector3 spawnPos = spawnBase + Vector3.up * (v * 0.05f);
+                    Vector3 dir = (aimPos - spawnPos).normalized;
+                    float errYaw = UnityEngine.Random.Range(-1f, 1f) * aimErr;
+                    float errPitch = UnityEngine.Random.Range(-1f, 1f) * aimErr * 0.5f;
+                    dir = Quaternion.Euler(errPitch, errYaw, 0f) * dir;
+                    _mFireFireball?.Invoke(_nemComp, new object[] { owner, idx, spawnPos, dir });
+                    if (cost2 > 0) _mAddStamina?.Invoke(_nemComp, new object[] { -cost2 });
+                    MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] conjurou '" + (FireballStr(chosen, "spell") ?? "?") +
+                        "' (dano " + FireballInt(chosen, "damage", 0) + ") " + (targetIsPlayer ? "em voce" : "num inimigo") +
+                        (volley > 1 ? " (rajada " + (v + 1) + "/" + volley + ")" : "") + ".");
+                }
             }
             catch (Exception ex)
             {
@@ -1357,8 +1377,10 @@ namespace MeowgicNemesis
             if (_mDamage == null) return;
             var fbComp = fb as Component;
             if (fbComp == null) return;
+            // chave do projeto (dono+instance): o solo usa a mesma uniao
+            // "owner:N" (instance IDs divergem entre mods); aqui o owner ja
+            // foi lido abaixo, entao o dedupe vem depois dele.
             int fbId = fbComp.GetInstanceID();
-            if (_compensated.Contains(fbId)) return;
 
             int owner = -1;
             try
@@ -1380,10 +1402,22 @@ namespace MeowgicNemesis
                 try { ownerPlayer = _mFindPlayer.Invoke(null, new object[] { owner }); } catch { }
                 if (ownerPlayer == null) return;
             }
-            _compensated.Add(fbId);
+            string key = "owner:" + owner + ":" + fbId;
+            if (_compensated.Contains(hashOf(key))) return;
+            _compensated.Add(hashOf(key));
             if (_compensated.Count > 400) _compensated.Clear();
             try { _mDamage.Invoke(instance, new object[] { dmg, Pos(fbComp) }); }
             catch (Exception ex) { MeowgicNemesisPlugin.Log.LogWarning("[Nemesis] dano compensatorio falhou: " + ex.Message); }
+        }
+
+        static int hashOf(string s)
+        {
+            unchecked
+            {
+                int h = 23;
+                foreach (char c in s) h = h * 31 + c;
+                return h;
+            }
         }
     }
 }

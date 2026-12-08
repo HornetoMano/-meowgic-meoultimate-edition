@@ -140,6 +140,10 @@ namespace MeowgicProcedural
 
         public static void BuilderOnEnablePrefix(object __instance)
         {
+            // Captura os originais do builder ANTES de qualquer outro mod
+            // (torre) escalar no mesmo prefixo: restaura sempre para o
+            // valor do prefab, nunca para o valor ja escalado.
+            try { ProceduralRuntime.CaptureBuilderOriginals(__instance); } catch { }
             try { ProceduralRuntime.ApplyBuilderTweaks(__instance); } catch { }
         }
     }
@@ -163,6 +167,8 @@ namespace MeowgicProcedural
         static readonly Dictionary<int, object[]> _builderOriginals = new Dictionary<int, object[]>();
         static readonly Dictionary<int, Array> _builderOriginalSequence = new Dictionary<int, Array>();
         static readonly Dictionary<int, object[]> _pathOriginals = new Dictionary<int, object[]>();
+        static readonly Dictionary<int, Component> _builderRefs = new Dictionary<int, Component>();
+        static readonly Dictionary<int, Component> _pathRefs = new Dictionary<int, Component>();
         static readonly Dictionary<int, int> _tileOriginalChance = new Dictionary<int, int>();
         static readonly Dictionary<object, bool> _seqOriginalNoRandom = new Dictionary<object, bool>();
 
@@ -316,6 +322,31 @@ namespace MeowgicProcedural
             return list;
         }
 
+        // Captura os originais na PRIMEIRA chamada (prefixo roda antes dos
+        // outros mods escalarem o mesmo builder). Reuso com objeto vivo nao
+        // recaptura (mesmo padrao da torre).
+        public static void CaptureBuilderOriginals(object builder)
+        {
+            Cache();
+            var comp = builder as Component;
+            if (comp == null) return;
+            int bid = comp.GetInstanceID();
+            object[] existing;
+            Component stored;
+            if (_builderOriginals.TryGetValue(bid, out existing)
+                && _builderRefs.TryGetValue(bid, out stored) && stored != null)
+                return;
+            _builderOriginals[bid] = new object[]
+            {
+                GetInt(_fBLength, builder), GetInt(_fBMaxEnemies, builder),
+                GetFloat(_fBEnemyDistance, builder), GetInt(_fBDecorCount, builder),
+                GetInt(_fBTestSeed, builder)
+            };
+            _builderRefs[bid] = comp;
+            var seq0 = _fBSequence != null ? _fBSequence.GetValue(builder) as Array : null;
+            if (seq0 != null) _builderOriginalSequence[bid] = (Array)seq0.Clone();
+        }
+
         public static void ApplyBuilderTweaks(object builder)
         {
             Cache();
@@ -326,20 +357,11 @@ namespace MeowgicProcedural
                 int bid = comp.GetInstanceID();
                 var notes = new List<string>();
 
-                // originais (1a ativacao) -> restaura tudo e reaplica a config atual
+                // originais (capturados no prefixo) -> restaura tudo e reaplica a config atual
+                CaptureBuilderOriginals(builder);
                 object[] orig;
-                if (!_builderOriginals.TryGetValue(bid, out orig))
-                {
-                    orig = new object[]
-                    {
-                        GetInt(_fBLength, builder), GetInt(_fBMaxEnemies, builder),
-                        GetFloat(_fBEnemyDistance, builder), GetInt(_fBDecorCount, builder),
-                        GetInt(_fBTestSeed, builder)
-                    };
-                    _builderOriginals[bid] = orig;
-                    var seq0 = _fBSequence != null ? _fBSequence.GetValue(builder) as Array : null;
-                    if (seq0 != null) _builderOriginalSequence[bid] = (Array)seq0.Clone();
-                }
+                _builderOriginals.TryGetValue(bid, out orig);
+                if (orig == null) return;
                 SetField(_fBLength, builder, orig[0]);
                 SetField(_fBMaxEnemies, builder, orig[1]);
                 SetField(_fBEnemyDistance, builder, orig[2]);
@@ -476,7 +498,9 @@ namespace MeowgicProcedural
         {
             int pid = path.GetInstanceID();
             object[] porig;
-            if (!_pathOriginals.TryGetValue(pid, out porig))
+            Component storedP;
+            if (!_pathOriginals.TryGetValue(pid, out porig)
+                || !_pathRefs.TryGetValue(pid, out storedP) || storedP == null)
             {
                 porig = new object[]
                 {
@@ -485,6 +509,7 @@ namespace MeowgicProcedural
                     _fPRandomEnemies != null && (bool)_fPRandomEnemies.GetValue(path)
                 };
                 _pathOriginals[pid] = porig;
+                _pathRefs[pid] = path;
             }
             SetField(_fPLengthMin, path, porig[0]);
             SetField(_fPLengthMax, path, porig[1]);

@@ -34,13 +34,17 @@ Por cima disso, o nemesis:
   1 s (log `[Nemesis] visibilidade: skin layer X -> 0`). Pretos escuros
   porém legíveis, **olhos vermelhos**, **luz roxa grudada** nele e nome em
   vermelho continuam.
+- **Modo agressivo (v1.5.0, `AggressiveMode` padrão ligado):** rajada de
+  `CastVolleyCount` magias por cast (padrão 3, stamina por tiro), persegue
+  sem abrir distância (cola em você), mira com erro quase zero, primeiro
+  cast 0,7 s após aparecer, intervalo 1,7 s/95%, velocidade ×1,18 e
+  virada 300°/s. Desligar volta ao duelo com strafe de conforto.
 - **Só conjura ataque:** filtra `fireballs[]` por `damage > 0` (cura é `-5`,
   fica fora), sem `FireballActivateHat` (chapéus cosméticos) e sem
-  `SupporterPack` (DLC). Mira no seu peito com erro pequeno, mantendo
-  ~7 m de distância e strafando; se você fugir/morrer, ele caça inimigos.
-- **Aparece por RNG:** 1ª visita após sorteio de 45–120 s; próximas após
-  sorteio de 120–300 s (configurável). Surge atrás de você, a ~15 m, com
-  aviso de 6 s ("Um gato preto te observa das sombras..."). Fica até
+  `SupporterPack` (DLC). Se você fugir/morrer, ele caça inimigos.
+- **Aparece por RNG:** 1ª visita após sorteio de 30–90 s; próximas após
+  sorteio de 120–300 s (configurável). Surge atrás de você, com chão
+  validado, aviso de 6 s ("Um gato preto te observa das sombras..."). Fica até
   `ActiveSeconds` (90 s), morrer para suas magias, ou você apertar **F12**
   (invoca/bane na hora).
 - **Vida:** `defaultHealth` do gato + `HealthBonus` (padrão +60 = 160),

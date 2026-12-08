@@ -1,4 +1,4 @@
-// Meowgic Meoultimate Edition 1.03 (ex-Meowstick Meoultimate) - mod BepInEx (Unity Mono)
+// Meowgic Meoultimate Edition 1.1 (ex-Meowstick Meoultimate) - mod BepInEx (Unity Mono)
 // para o Meowgic (Steam AppID 4252290). Historico completo em CHANGELOG.md.
 //
 // Objetivo: movimentacao totalmente via joystick de Xbox Series X|S (XInput),
@@ -53,7 +53,7 @@ namespace MeowgicXboxJoystick
     public class MeowgicXboxJoystickPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.xboxjoystick";
-        public const string PluginVersion = "1.06";
+        public const string PluginVersion = "1.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CfgEnabled;

@@ -327,6 +327,10 @@ namespace MeowgicSoloMagias
                     try { ownerPlayer = _mFindPlayer.Invoke(null, new object[] { owner }); } catch { }
                 }
                 if (ownerPlayer == null) return true; // magia de monstro/ambiente: dano normal
+                // Uniao com o mod-nemesis: projétil entre jogadores ja e
+                // compensado la (dano numerico uma vez por projetil); aqui so
+                // bloqueamos o resto (efeito/queimadura) como sempre.
+                SoloRuntime.MarkCompensated(fb, owner);
                 // preserva chapeu cosmetico (minerador/realeza/etc.) sem dano/queimadura/push
                 SoloRuntime.ApplyHatFromFireball(__instance, fb);
                 if (Time.time >= _nextFfLog)
@@ -628,6 +632,30 @@ namespace MeowgicSoloMagias
                 return fb;
             }
             return null;
+        }
+
+        static readonly HashSet<string> _compensatedKeys = new HashSet<string>();
+
+        public static void MarkCompensated(object fb, int owner)
+        {
+            try
+            {
+                var c = fb as Component;
+                if (c == null) return;
+                _compensatedKeys.Add("owner:" + owner + ":" + c.GetInstanceID());
+                if (_compensatedKeys.Count > 400) _compensatedKeys.Clear();
+            }
+            catch { }
+        }
+
+        public static bool WasCompensated(object fb, int owner)
+        {
+            try
+            {
+                var c = fb as Component;
+                return c != null && _compensatedKeys.Contains("owner:" + owner + ":" + c.GetInstanceID());
+            }
+            catch { return false; }
         }
 
         public static void ApplyHatFromFireball(object player, object fireballObj)

@@ -25,7 +25,8 @@ por aquelas terras antes de você** — inspiradas em *O Senhor dos Anéis*,
   escritas como se outro mago-gato tivesse cruzado aquela fase antes de você.
 - **Progresso salvo** entre sessões (`PlayerPrefs`), desligável no config.
 - Os avisos (dica de pegar e avisos de coleta) ficam à **esquerda** da tela,
-  fora da barra de mana (baixo-centro).
+  fora da barra de mana (baixo-centro). O marcador permanente "J: diário"
+  foi **removido do canto da mana** na v1.1.0 — o diário continua na tecla J.
 
 ## Instalação
 
