@@ -6,6 +6,9 @@ Histórico de mudanças e adições do pacote de mods do **Meowgic**
 > **Versionamento:** a cada mudança, o último número incrementa
 > (… → 1.08 → 1.09 → 1.1 → 1.11 …) e o título desta lista é atualizado junto.
 > A 1.1 sucede a 1.08 (1.09 não foi publicada).
+> **Instaladores:** a cada atualização, recompilar SEMPRE o instalador
+> Windows (`.exe`) e o Linux (`.run` + `install-linux.sh`) — ver
+> `installer/README.md`.
 
 Mods que compõem o pacote:
 
