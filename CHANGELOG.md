@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.12
+# Meowgic Meoultimate Edition 1.13
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.12**.
+(Steam AppID 4252290). A versão atual é a **1.13**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (… → 1.1 → 1.11 → 1.12 → 1.13 …) e o título desta lista é atualizado junto.
+> (… → 1.11 → 1.12 → 1.13 → 1.14 …) e o título desta lista é atualizado junto.
 > A 1.1 sucede a 1.08 (1.09 não foi publicada).
 > **Instaladores:** a cada atualização, recompilar SEMPRE o instalador
 > Windows (`.exe`) e o Linux (`.run` + `install-linux.sh`) — ver
@@ -25,7 +25,28 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.12 — atual
+## 1.13 — atual
+
+### 🐛 Mana/itens sumindo, marcador de vida e bots de queda
+
+Causa raiz (confirmada no IL): o `ActiveStart()` de **todo clone**
+(bot/Nemesis) chama `Inventory.Clear()` — inventário é **singleton
+global**, então apagar o do clone apagava **o seu** — mais
+`Menu.GameUI(true)` e `RequestNetworkVariablesUpdate`, que derrubavam a
+UI (círculo de mana/itens) e faziam o `UpdateVariables` recalcular as
+cores a partir do `PlayerCustomization` global (marcador de vida bugado).
+
+- **Prefixos em `Inventory.Clear` e `Menu.GameUI(true)`** neutralizados
+  só durante a janela de spawn do clone (bots e Nemesis) — seu
+  inventário e sua UI ficam intactos;
+- **Bots nunca morrem de queda:** `ADamage` de queda bloqueado só para
+  bots/clone obscuro + anti-queda dispara **imediato** ao sair do chão
+  sobre o vazio (teleporta para perto de você antes do kill-plane), com
+  `Revive()` de emergência se ainda assim morrer.
+
+---
+
+## 1.12
 
 ### 👤 Nemesis com 10% de chance de aparecimento
 

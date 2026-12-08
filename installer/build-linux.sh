@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gera os instaladores Linux da Meowgic Meoultimate Edition 1.1:
-#   MeowgicMeoultimateEdition-1.12.run   (grafico, duplo-clique)
+#   MeowgicMeoultimateEdition-1.13.run   (grafico, duplo-clique)
 #   install-linux.sh                     (terminal, ja versionado)
 # O .run e um script auto-contido: payload (BepInExPack + 8 DLLs) embutido
 # em base64 apos o marcador "#__PAYLOAD_BELOW__".
@@ -8,7 +8,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BASE="$HERE/.."
-OUT="$HERE/MeowgicMeoultimateEdition-1.12.run"
+OUT="$HERE/MeowgicMeoultimateEdition-1.13.run"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
@@ -25,7 +25,7 @@ done
 { cat <<'STUB'
 #!/usr/bin/env bash
 # Meowgic Meoultimate Edition 1.1 - instalador Linux (grafico)
-# Duplo-clique ou: ./MeowgicMeoultimateEdition-1.12.run [/caminho/Meowgic] [--uninstall]
+# Duplo-clique ou: ./MeowgicMeoultimateEdition-1.13.run [/caminho/Meowgic] [--uninstall]
 set -uo pipefail
 SELF="$0"
 MARKER="#__PAYLOAD_BELOW__"

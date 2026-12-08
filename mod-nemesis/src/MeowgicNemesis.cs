@@ -52,7 +52,7 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.7.0";
+        public const string PluginVersion = "1.8.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -254,8 +254,48 @@ namespace MeowgicNemesis
             if (updAxis != null) harmony.Patch(updAxis, postfix: new HarmonyMethod(typeof(NemesisPatches), nameof(UpdateAxisPostfix)));
             var getAxis = AccessTools.Method(cpc, "GetAxis");
             if (getAxis != null) harmony.Patch(getAxis, postfix: new HarmonyMethod(typeof(NemesisPatches), nameof(GetAxisPostfix)));
+            var admg = AccessTools.Method(cpc, "ADamage");
+            if (admg != null) harmony.Patch(admg, prefix: new HarmonyMethod(typeof(NemesisPatches), nameof(CloneADamagePrefix)));
             var hit = AccessTools.Method(cpc, "HitFireball");
             if (hit != null) harmony.Patch(hit, postfix: new HarmonyMethod(typeof(NemesisPatches), nameof(HitFireballPostfix)));
+            // ActiveStart do clone chama Inventory.Clear() (singleton global:
+            // apaga o inventario do JOGADOR) e Menu.GameUI(true): neutraliza
+            // so para o clone (detectado por IsNemesis).
+            var invType = NemesisRuntime.FindType("Inventory");
+            if (invType != null)
+            {
+                var clearM = AccessTools.Method(invType, "Clear");
+                if (clearM != null) harmony.Patch(clearM, prefix: new HarmonyMethod(typeof(NemesisPatches), nameof(InventoryClearPrefix)));
+            }
+            var menuType = NemesisRuntime.FindType("Menu");
+            if (menuType != null)
+            {
+                var gameUi = AccessTools.Method(menuType, "GameUI");
+                if (gameUi != null) harmony.Patch(gameUi, prefix: new HarmonyMethod(typeof(NemesisPatches), nameof(MenuGameUiPrefix)));
+            }
+        }
+
+        public static bool InventoryClearPrefix()
+        {
+            try { return !NemesisRuntime.CloneRecentlySpawned(); } catch { return true; }
+        }
+
+        public static bool MenuGameUiPrefix(bool b)
+        {
+            try { return !(b && NemesisRuntime.CloneRecentlySpawned()); } catch { return true; }
+        }
+
+        // Clone nunca morre de queda: bloqueia ADamage com dano de queda
+        // (fall damage) so no clone - dano de magia/monstro continua.
+        public static bool CloneADamagePrefix(object __instance, int damage)
+        {
+            try
+            {
+                if (damage <= 0) return true;
+                if (__instance == null || !NemesisRuntime.IsNemesis(__instance)) return true;
+                return false;
+            }
+            catch { return true; }
         }
 
         static bool _inTick;
@@ -457,6 +497,16 @@ namespace MeowgicNemesis
         {
             var comp = cpc as Component;
             return comp != null && _nemIds.Contains(comp.GetInstanceID());
+        }
+
+        // Janela do spawn do clone: True entre o NetworkInstantiate e o fim
+        // do ActiveStart dele (Inventory.Clear/GameUI neutralizados nela).
+        public static bool SpawningClone;
+        static float _cloneSpawnAt = -100f;
+
+        public static bool CloneRecentlySpawned()
+        {
+            return SpawningClone || (_clock - _cloneSpawnAt) < 3f;
         }
 
         static object ActivePlayer()
@@ -964,8 +1014,10 @@ namespace MeowgicNemesis
                 if (cand != null) _preSpawnIds.Add(((Component)cand).gameObject.GetInstanceID());
 
             bool ok = false;
+            SpawningClone = true; // janela do ActiveStart do clone (Inventory/GameUI)
             try { ok = _mNetInstantiate != null && (bool)_mNetInstantiate.Invoke(null, new object[] { prefab, pos, Quaternion.identity }); }
             catch (Exception ex) { MeowgicNemesisPlugin.Log.LogError("[Nemesis] NetworkInstantiate falhou: " + ex.Message); }
+            finally { SpawningClone = false; _cloneSpawnAt = _clock; }
             if (!ok)
             {
                 MeowgicNemesisPlugin.Log.LogError("[Nemesis] nao consegui spawnar o Nemesis.");
@@ -1120,6 +1172,12 @@ namespace MeowgicNemesis
             // mao). NUNCA copiar wand/hat/colorHat: o SetValue dispara
             // MagicWand.Set + FX na mao e pode reparentar o item segurado
             // do jogador (item bugado na mao + hitch ao spawnar).
+            // As cores (color/colorStars/colorBody/colorEye) tambem NAO sao
+            // copiadas do jogador: o ActiveStart do clone ja as pega do
+            // PlayerCustomization global, e regrava-las via SetValue
+            // disparava UpdateVariables em rede ("marcador de vida" bugado:
+            // o UpdateVariables recalcula a partir do global). Pintamos
+            // apenas o clone, uma vez, aqui no registro.
             try
             {
                 SetNetVar(_fColorSkin, cpc, GetNetVar(_fColorSkin, _localPlayer));

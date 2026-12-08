@@ -38,7 +38,7 @@ namespace MeowgicBots
     public class MeowgicBotsPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.bots";
-        public const string PluginVersion = "1.5.0";
+        public const string PluginVersion = "1.6.0";
 
         internal static ManualLogSource Log;
         internal static MeowgicBotsPlugin PluginInstance;
@@ -132,6 +132,45 @@ namespace MeowgicBots
             if (updAxis != null) harmony.Patch(updAxis, postfix: new HarmonyMethod(typeof(BotsPatches), nameof(UpdateAxisPostfix)));
             var getAxis = AccessTools.Method(cpc, "GetAxis");
             if (getAxis != null) harmony.Patch(getAxis, postfix: new HarmonyMethod(typeof(BotsPatches), nameof(GetAxisPostfix)));
+            var admg = AccessTools.Method(cpc, "ADamage");
+            if (admg != null) harmony.Patch(admg, prefix: new HarmonyMethod(typeof(BotsPatches), nameof(BotADamagePrefix)));
+            // ActiveStart do bot chama Inventory.Clear() (singleton global!
+            // apagava o inventario do JOGADOR) e Menu.GameUI(true): neutraliza
+            // so durante a janela de spawn do bot.
+            var invType = BotsRuntime.FindType("Inventory");
+            if (invType != null)
+            {
+                var clearM = AccessTools.Method(invType, "Clear");
+                if (clearM != null) harmony.Patch(clearM, prefix: new HarmonyMethod(typeof(BotsPatches), nameof(InventoryClearPrefix)));
+            }
+            var menuType = BotsRuntime.FindType("Menu");
+            if (menuType != null)
+            {
+                var gameUi = AccessTools.Method(menuType, "GameUI");
+                if (gameUi != null) harmony.Patch(gameUi, prefix: new HarmonyMethod(typeof(BotsPatches), nameof(MenuGameUiPrefix)));
+            }
+        }
+
+        public static bool InventoryClearPrefix()
+        {
+            try { return !BotsRuntime.SpawningBot; } catch { return true; }
+        }
+
+        public static bool MenuGameUiPrefix(bool b)
+        {
+            try { return !(b && BotsRuntime.SpawningBot); } catch { return true; }
+        }
+
+        // Bot nunca morre de queda: bloqueia ADamage de queda so para bots.
+        public static bool BotADamagePrefix(object __instance, int damage)
+        {
+            try
+            {
+                if (damage <= 0) return true;
+                if (__instance == null || !BotsRuntime.IsBot(__instance)) return true;
+                return false;
+            }
+            catch { return true; }
         }
 
         public static void ActiveUpdatePostfix()
@@ -443,8 +482,10 @@ namespace MeowgicBots
             float ang = Bots.Count * 2.1f + 0.7f;
             Vector3 pos = lp + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * 2f + Vector3.up * 0.5f;
             bool ok = false;
+            SpawningBot = true; // janela do ActiveStart do bot (Inventory/GameUI)
             try { ok = _mNetInstantiate != null && (bool)_mNetInstantiate.Invoke(null, new object[] { prefab, pos, Quaternion.identity }); }
             catch (Exception ex) { MeowgicBotsPlugin.Log.LogError("[Bots] NetworkInstantiate falhou: " + ex.Message); }
+            finally { SpawningBot = false; }
             if (!ok)
             {
                 MeowgicBotsPlugin.Log.LogError("[Bots] nao consegui spawnar o bot (NetworkInstantiate retornou false).");
@@ -935,10 +976,17 @@ namespace MeowgicBots
         // Anti-queda SEMPRE ativo (nos dois modos): dispara CEDO - muito
         // antes do plano de morte do jogo - e, se a queda ainda assim
         // matar, Revive() no lugar. Queda nunca e instakill para bot.
+        // Janela do spawn do bot (ActiveStart dele): Inventory.Clear/GameUI
+        // neutralizados nela (ver BotsPatches).
+        public static bool SpawningBot;
+
         static void AntiFallRescueCheck(Bot b, Vector3 myPos, Vector3 leaderPos, float dt)
         {
             if (b.Cpc == null) return;
-            bool fallingVoid = myPos.y < leaderPos.y - 6f && !HasGroundBelow(myPos);
+            // Bot NUNCA morre de queda: resgate imediato ao sair do chao sobre
+            // o vazio (bem antes do kill-plane), em qualquer modo.
+            bool overVoid = !HasGroundBelow(myPos);
+            bool fallingVoid = overVoid && (myPos.y < leaderPos.y - 2f || !BotGrounded(b));
             if (!fallingVoid && b.HasPrevY && dt > 0f)
             {
                 float vy = (myPos.y - b.PrevY) / dt;
