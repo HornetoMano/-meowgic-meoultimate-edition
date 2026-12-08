@@ -1,0 +1,216 @@
+# Meowgic Meoultimate Edition 1.02
+
+Histórico de mudanças e adições do pacote de mods do **Meowgic**
+(Steam AppID 4252290). A versão atual é a **1.02**.
+
+> **Versionamento:** a cada mudança, o último número incrementa
+> (1.01 → 1.02 → 1.03 …) e o título desta lista é atualizado junto.
+
+Mods que compõem o pacote:
+
+| Mod | Pasta | Tecla principal |
+|---|---|---|
+| **Meowgic Meoultimate Edition** (joystick Xbox) | `mod/` | — (automático) · HUD: F11 |
+| Magias de fantasia no player solo | `mod-solo-magias/` | 1–0, F1–F6 |
+| Bots companheiros + painel de magias | `mod-bots/` | Insert, F10 |
+| Gerador procedural de fases | `mod-procedural/` | F9 |
+| Torre infinita (andares) + loja de buffs | `mod-torre/` | F8, Home |
+| Criador de magias | `mod-criador-magias/` | F7 |
+| **Nemesis (clone preto)** | `mod-nemesis/` | F12 |
+| **Pergaminhos Perdidos** | `mod-pergaminhos/` | J (diário) |
+
+---
+
+## 1.02 — atual
+
+### 🏷️ Renomeação
+
+- O pacote passa a se chamar **Meowgic Meoultimate Edition** (antes:
+  Meowstick Meoultimate, na 1.01). GUID/configurações inalterados.
+
+### 🤖 Bots — parkour preciso nos pulos
+
+Nova opção `PreciseParkourMode` (padrão ligado, menu Insert) para os bots
+**pularem escadas e quebra-cabeças sem errar e sem morrer**:
+
+- degrau/parede baixa à frente → pula na hora, raspando o degrau (nada de
+  reação de 0,12–0,35 s nem os 25% de "esquecer" do modo humanizado);
+- buraco à frente (sem chão a 0,75 m, com chão a 1,6–2,2 m) → pula calculado
+  da borda, em vez de parar travado na guarda de plataforma;
+- no ar, segue **reto até pousar** (sem strafe/virada fora da plataforma);
+- **resgate anti-vazio:** queda rápida ou 18 m abaixo do jogador →
+  reposicionado perto do líder em vez de morrer;
+- virada do trajeto fica rápida e a velocidade, estável (a mira e o strafe
+  de combate continuam humanizados).
+
+---
+
+## 1.01
+
+### 🎮 Joystick — renomeado para Meowstick Meoultimate
+
+**Adições**
+
+- **Figuras dos botões ao conectar o controle:** HUD no canto inferior
+  esquerdo desenhando os botões no **padrão Xbox Series** — letra colorida
+  em botão escuro com anel colorido (A verde, B vermelho, X azul,
+  Y amarelo), LB/RB/R3 em pastilha, glifos pixel-desenhados de **Menu (☰)**
+  e **Share** (seta saindo da bandeja), os dois sticks desenhados com seu
+  deslocamento real e o botão acendendo ao ser apertado. Aparece ao
+  conectar (**F11** liga/desliga; pode ficar só por alguns segundos).
+- **Menu com o joystick:** com um menu aberto (cursor do jogo visível ou
+  pausa), o **stick direito vira o cursor do mouse** (via `user32` sob
+  Proton/Wine), **A/RT clica** e o **D-pad rola** listas — menus e painéis
+  dos mods navegáveis só no controle. Velocidade e liga/desliga no config.
+- **Start/Menu = Esc** (pausa/abrir menus e soltar o cursor).
+
+**Correções**
+
+- **Troca de câmera no clique do R3** (`KeyView`): saiu do RB — que também
+  disparava o *Usar* ao mesmo tempo — para o **click do stick direito**.
+  RB ficou só no *Usar* (junto com Y).
+- **Pulo** agora respeita **coyote-time** e **plataforma móvel** (antes só
+  `IsGrounded`, perdendo o pulo na borda).
+- **Corrida pela borda** usa a **magnitude crua** do stick (antes comparava
+  o vetor já reescalado pela deadzone e o limiar quase nunca batia).
+- **Log de conexão** só na transição (antes repetia a cada 10 s para sempre),
+  mostrando o nome do aparelho.
+- Build passou a referenciar `IMGUIModule`/`TextRenderingModule`.
+
+### 👤 Nemesis — novo mod
+
+Um clone **totalmente preto** do gato principal que caça o jogador com as
+**magias de ataque** do jogo e surge em **intervalos aleatórios (RNG)**.
+
+**Adições**
+
+- **Clone do gato principal:** spawna via `NetworkInstantiate` do prefab do
+  jogador (mesma técnica dos bots), **copia a aparência** do jogador
+  (pele/chapéu/varinha via `NetworkVariable`s) e pinta **tudo de preto**,
+  com nome `NEMESIS`.
+- **Só magias de ataque:** filtra `fireballs[]` por dano > 0 — sem cosméticos
+  de chapéu (`FireballActivateHat`), sem DLC (`SupporterPack`) e sem cura
+  (dano −5). Mira com erro pequeno, stamina real via `AddStamina`.
+- **Aparições por RNG:** 1ª visita após sorteio de 45–120 s; próximas após
+  120–300 s (configurável), surgindo atrás do jogador a ~15 m, com aviso de
+  6 s. Fica 90 s ou até ser derrotado; **F12** invoca/bane na hora.
+- **IA de duelo:** mantém ~7 m do alvo strafando, pula obstáculos, não cai
+  de plataforma, tem visão de linha (LoS) e, se o jogador fugir/morrer,
+  caça os inimigos da fase. Vida = gato + bônus (padrão 160), regen
+  configurável, HUD com vida atual.
+- **Loot — Pergaminho de Magia:** ao ser **derrotado**, derruba um
+  pergaminho roxo-negro no lugar da morte (some em 60 s). Pegar com
+  Interagir: abre a leitura da página do grimório dele, **aprende** uma
+  magia de ataque aleatória (`usedSpells`), **conjura ela na hora** (no
+  inimigo mais perto ou para a frente) e concede **+75 de ouro**.
+- **Convivência com o mod solo:** detecta o `NoFriendlyFire` do
+  `mod-solo-magias` e compensa o dano numérico das magias nos dois sentidos
+  (o anti-friendly-fire bloquearia o dano do clone, que é um "jogador").
+
+**Correções**
+
+- **Visibilidade:** preto puro (0,0,0) sumia no escuro — agora pretos muito
+  escuros porém legíveis, **olhos vermelhos**, **luz roxa grudada** nele,
+  nome em vermelho, skin forçada na layer 0 **todo frame** (como os bots)
+  e renderers reabilitados na varredura.
+- **Spawn validado** (cápsula + visada: nada de nascer dentro de parede) e
+  **recuperação** se cair para baixo do mundo ou travar longe.
+
+### 📜 Pergaminhos Perdidos — novo mod
+
+**Adições**
+
+- **Pergaminhos físicos no mundo:** rolos brilhantes flutuando/girando com
+  luz quente (3 por fase por padrão), nascendo adiante do jogador em
+  posições sorteadas por RNG com snap no chão.
+- **Pegar → equipar → ler:** perto de um rolo, **Interagir (E / X no Xbox)**
+  pega o pergaminho: ele é **equipado** (miniatura grudada na câmera) e a
+  janela de leitura estilo pergaminho abre. Interagir/Esc fecha.
+- **Diário (J):** relê qualquer pergaminho coletado, com contador de
+  lidos e botão de apagar o progresso salvo.
+- **15 histórias originais de magos-gatos** que andaram por aquelas fases
+  antes do jogador — 3 por universo: *O Senhor dos Anéis*, *As Crônicas de
+  Nárnia*, *Harry Potter*, *Warcraft* e *Warhammer Fantasy* — sorteadas
+  sem repetição (deck embaralhado).
+- **Progresso salvo** entre sessões (`PlayerPrefs`), desligável no config.
+- Avisos de coleta reposicionados para a **esquerda** da tela, fora da
+  barra de mana (baixo-centro) — o mesmo vale para o pergaminho do Nemesis.
+
+### 🏰 Torre Infinita — loja de buffs e correções de spawn
+
+**Adições**
+
+- **Loja de buffs a cada 10 andares:** abre sozinha ao começar o andar
+  10, 20, 30… (**Home** abre/fecha; botão no menu F8). Paga com o **ouro do
+  jogo** (`GameLogic.GetMoney()/AddMoney`), com preço escalando por tier.
+- **5 buffs temporários (60–120 s)**, aplicados nos campos reais do gato e
+  revertidos ao expirar (recomprar renova; HUD com contagem regressiva):
+
+  | Buff | Efeito | Duração | Preço base |
+  |---|---|---|---|
+  | Elixir de Vida | +50 de vida máxima temporária | 120 s | 150 |
+  | Fúria Arcana | +50% de dano das magias | 90 s | 200 |
+  | Leque de Projéteis | +2 projéteis por magia | 60 s | 250 |
+  | Cajado Interior | mana ×2 + regeneração ×3, barra cheia | 90 s | 120 |
+  | Botas do Vento | +30% de velocidade | 120 s | 100 |
+
+**Correções de spawn de mobs**
+
+- **Piso de 25 m** no raio de ativação (`EnemyDistance`): com o raio
+  encolhendo até 10 m, os mobs piscavam para dentro/fora da tela e
+  renasciam com vida cheia ao recuar (o jogo destrói o monstro fora do
+  raio e o recria ao voltar).
+- **Mob ferido não despawna mais:** o `Clear()` do `GeneratedEnemy` é
+  pulado enquanto ele estiver vivo com vida < máxima — nada de reset ao
+  kitar para trás.
+- **Andar não conta duas vezes** quando o mesmo builder é re-ligado em
+  seguida (rebuild da mesma fase), e os valores originais de escalamento
+  são recapturados quando um ID de objeto é reusado após troca de cena.
+
+### 📚 Documentação
+
+- READMEs de todos os mods novos/atualizados (Nemesis, Pergaminhos, Torre
+  com loja de buffs), mapa de controles atualizado (R3 = câmera) no
+  `README.md` raiz, `research/PATTERNS.md` e no layout Steam Input.
+- Este `CHANGELOG.md` criado.
+
+### Notas de compatibilidade da 1.01
+
+- A renomeação para **Meowstick Meoultimate** mantém o mesmo GUID
+  (`com.local.meowgic.xboxjoystick`) — seu `.cfg` atual é preservado.
+- Solo/host recomendado para Nemesis e efeitos da loja (spawn via
+  `NetworkInstantiate` e templates de magia são do host).
+- Linux/Proton: `WINEDLLOVERRIDES="winhttp=n,b" %command%` e **Desativar
+  Steam Input** neste jogo com o mod ligado (evita entrada duplicada de WASD).
+
+---
+
+## Base — mods que já vinham no pacote
+
+Funcionalidades das versões anteriores, mantidas na 1.01:
+
+- **Joystick Xbox (v1.0):** stick esquerdo = mover (analógico, deadzone
+  radial), stick direito = câmera, A = pular, L3/borda = correr,
+  X = interagir, Y/RB = usar, B = soltar, LB = ponteiro, Share =
+  push-to-talk — com fallback legacy `JoystickButton0..9` e respeito aos
+  remapeamentos do menu do jogo.
+- **Solo magias (`mod-solo-magias`):** magias de fantasia no player solo —
+  `Ready()` liberado sem rede, microfone direto 16 kHz → Vosk (AGC/gate),
+  teclas 1–9/0 e F1–F6 pela pipeline real do jogo, auto-magias de chapéu,
+  regen de vida, anti-friendly-fire configurável e botão de reanimação.
+- **Bots companheiros (`mod-bots`):** gatos-jogador via
+  `NetworkInstantiate` que seguem você, lutam com IA humanizada (mira com
+  erro, strafe, separação) e conjuram de verdade; menu Insert e painel
+  lateral de magias (F10).
+- **Gerador procedural (`mod-procedural`):** seed customizada replicada
+  (menu F9), parâmetros de geração (caminhos/inimigos/decor) e
+  embaralhamento da sequência de levels sobre a geração procedural vanilla.
+- **Torre infinita (`mod-torre`, base):** cada expedição = próximo andar,
+  com inimigos/distância/comprimento/ouro escalando por andar e recorde
+  salvo; morrer encerra a run.
+- **Criador de magias (`mod-criador-magias`):** cria magias novas in-game
+  (menu F7) clonando templates `Fireball`, salvas em
+  `custom-spells.json`, com tecla própria e frase de voz.
+- **Pesquisa (`research/`):** base de dados de 74 jogos da Steam com
+  suporte a joystick Xbox, padrões extraídos dos *full support* e a
+  engenharia reversa completa do input do Meowgic.
