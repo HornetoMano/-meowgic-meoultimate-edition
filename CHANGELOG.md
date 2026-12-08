@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.1
+# Meowgic Meoultimate Edition 1.11
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.1**.
+(Steam AppID 4252290). A versão atual é a **1.11**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (… → 1.08 → 1.09 → 1.1 → 1.11 …) e o título desta lista é atualizado junto.
+> (… → 1.1 → 1.11 → 1.12 …) e o título desta lista é atualizado junto.
 > A 1.1 sucede a 1.08 (1.09 não foi publicada).
 > **Instaladores:** a cada atualização, recompilar SEMPRE o instalador
 > Windows (`.exe`) e o Linux (`.run` + `install-linux.sh`) — ver
@@ -25,7 +25,27 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.1 — atual
+## 1.11 — atual
+
+### 🐛 Correção: travamento/slowdown ao spawnar o Nemesis
+
+- **Causa 1 (item bugado na mão + círculo de mana sumindo):** ao registrar
+  o clone, o mod copiava `wand`/`hat`/`colorHat` do jogador via
+  `NetworkVariable.SetValue` — o jogo reage trocando a varinha/chapéu do
+  clone (`MagicWand.Set` + FX), o que travava/reparentava o item segurado e
+  derrubava a UI do jogador. Agora copia **só a pele** (`colorSkin`).
+- **Causa 2 (hitch/slowdown):** `ForceVisible` chamava `hands.Active(false)`
+  **todo frame** (o jogo refazia as mãos sem parar) e varria **todos os
+  renderers do prefab** a cada 1 s. Agora as mãos desligam **uma vez no
+  spawn** e a varredura só toca a **lista da skin**, a cada 3 s (com
+  `skin.Layer(0)` barato todo frame).
+- Sintoma esperado corrigido: ao aparecer o Nemesis, o jogo **não trava
+  mais**, o círculo de mana/itens continuam visíveis e o item na sua mão
+  não buga.
+
+---
+
+## 1.1
 
 ### 🔍 Auditoria de conflitos (8 mods juntos)
 

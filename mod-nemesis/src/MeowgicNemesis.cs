@@ -52,7 +52,7 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.5.0";
+        public const string PluginVersion = "1.6.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -609,12 +609,12 @@ namespace MeowgicNemesis
                     }
                 }
             }
-            ForceVisible(_nemComp, false); // skin na layer 0 todo frame (como os bots)
+            ForceVisible(_nemComp, false); // skin na layer 0 (barato; maos so no spawn)
             Think();
             Regen();
             if (_clock >= _nextVisibilitySweep)
             {
-                _nextVisibilitySweep = _clock + 1f;
+                _nextVisibilitySweep = _clock + 3f;
                 ForceVisible(_nemComp, true);
             }
         }
@@ -863,6 +863,7 @@ namespace MeowgicNemesis
         {
             _nemComp = null; _nemGo = null; _nemNetId = -1;
             _nemIds.Clear();
+            _handsDisabled = false;
             MaxHp = 0; CurrentHp = 0;
         }
 
@@ -968,6 +969,8 @@ namespace MeowgicNemesis
         }
 
         // ---- visibilidade (mesma tecnica do mod-bots) ----
+        static bool _handsDisabled;
+
         static int ForceVisible(Component cpc, bool sweep)
         {
             int fixed15 = 0;
@@ -976,25 +979,42 @@ namespace MeowgicNemesis
                 if (cpc == null) return 0;
                 object skin = _fSkinSet != null ? _fSkinSet.GetValue(cpc) : null;
                 if (skin != null && _mSetLayer != null) _mSetLayer.Invoke(skin, new object[] { 0 });
-                object hands = _fHandsSetGo != null ? _fHandsSetGo.GetValue(cpc) : null;
-                if (hands != null && _mSetActive != null) _mSetActive.Invoke(hands, new object[] { false });
+                // MAOS desligadas UMA vez so no spawn: chamar Active(false)
+                // todo frame forca o jogo a religar/recalcular as maos (e o
+                // item na mao) sem parar -> hitch/slowdown ao aparecer.
+                if (!_handsDisabled)
+                {
+                    object hands0 = _fHandsSetGo != null ? _fHandsSetGo.GetValue(cpc) : null;
+                    if (hands0 != null && _mSetActive != null) _mSetActive.Invoke(hands0, new object[] { false });
+                    _handsDisabled = true;
+                }
                 if (!sweep) return 0;
+                object hands = _fHandsSetGo != null ? _fHandsSetGo.GetValue(cpc) : null;
                 var handIds = new HashSet<int>();
                 if (hands != null)
                 {
                     var lst = hands.GetType().GetField("list", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(hands) as GameObject[];
                     if (lst != null) foreach (var g in lst) if (g != null) handIds.Add(g.GetInstanceID());
                 }
-                foreach (var r in cpc.GetComponentsInChildren<Renderer>(true))
+                // Varredura LIMITADA aos GameObjects da skin (lista do
+                // GameObjectSet), nunca GetComponentsInChildren do prefab
+                // inteiro - varrer a hierarquia toda a cada 1s era o outro
+                // hitch. O frame barato (skin.Layer(0)) cobre o resto.
+                GameObject[] skinList = null;
+                if (skin != null)
                 {
-                    if (r == null || r.gameObject.layer != 15) continue;
-                    bool inHands = false;
-                    for (Transform t = r.transform; t != null; t = t.parent)
-                        if (handIds.Contains(t.gameObject.GetInstanceID())) { inHands = true; break; }
-                    if (inHands) continue;
-                    r.gameObject.layer = 0;
-                    r.enabled = true;
-                    fixed15++;
+                    try { skinList = skin.GetType().GetField("list", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(skin) as GameObject[]; } catch { }
+                }
+                if (skinList != null)
+                {
+                    foreach (var go in skinList)
+                    {
+                        if (go == null) continue;
+                        if (handIds.Contains(go.GetInstanceID())) continue;
+                        if (go.layer != 15) continue;
+                        go.layer = 0;
+                        fixed15++;
+                    }
                 }
             }
             catch { }
@@ -1073,16 +1093,16 @@ namespace MeowgicNemesis
             }
             catch { }
 
-            // clone do gato principal: copia pele/chapeu/varinha dele...
+            // clone do gato principal: copia SO a pele (colorSkin, sem FX de
+            // mao). NUNCA copiar wand/hat/colorHat: o SetValue dispara
+            // MagicWand.Set + FX na mao e pode reparentar o item segurado
+            // do jogador (item bugado na mao + hitch ao spawnar).
             try
             {
                 SetNetVar(_fColorSkin, cpc, GetNetVar(_fColorSkin, _localPlayer));
-                SetNetVar(_fHatVar, cpc, GetNetVar(_fHatVar, _localPlayer));
-                SetNetVar(_fColorHat, cpc, GetNetVar(_fColorHat, _localPlayer));
-                SetNetVar(_fWandVar, cpc, GetNetVar(_fWandVar, _localPlayer));
             }
             catch { }
-            // ...e depois pinta TUDO de preto (pelagem, manchas/corpo, estrelas e olhos).
+            // ...e depois pinta TUDO de obscuro (pelagem, manchas/corpo, estrelas e olhos).
             // Preto puro (0,0,0) sumia no escuro das fases: usamos pretos
             // muito escuros mas legiveis + olhos vermelhos visiveis.
             Color eye = MeowgicNemesisPlugin.RedEyes.Value
