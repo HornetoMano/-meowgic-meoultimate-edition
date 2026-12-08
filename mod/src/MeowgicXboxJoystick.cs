@@ -53,7 +53,7 @@ namespace MeowgicXboxJoystick
     public class MeowgicXboxJoystickPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.xboxjoystick";
-        public const string PluginVersion = "1.05";
+        public const string PluginVersion = "1.06";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CfgEnabled;
@@ -75,6 +75,7 @@ namespace MeowgicXboxJoystick
         internal static ConfigEntry<KeyboardShortcut> CfgTogglePromptsKey;
         internal static ConfigEntry<bool> CfgMenuCursor;
         internal static ConfigEntry<float> CfgMenuCursorSpeed;
+        internal static ConfigEntry<bool> CfgControlsIcons;
 
         void Awake()
         {
@@ -114,6 +115,8 @@ namespace MeowgicXboxJoystick
                 "Nos menus (cursor do jogo visivel ou pausa), o stick direito move o cursor do mouse (user32 via Proton/Wine), A/RT clica e o D-pad rola a tela.");
             CfgMenuCursorSpeed = Config.Bind("Interface", "MenuCursorSpeedPixelsPerSecond", 850f,
                 "Velocidade do cursor de menu com o joystick (pixels/segundo na borda do stick).");
+            CfgControlsIcons = Config.Bind("Interface", "ShowXboxIconsInGameControls", true,
+                "Com o controle conectado, desenha os icones Xbox sobre os rotulos de tecla da tela de controles do jogo (Settings), mapeados para o botao real de cada acao.");
 
             // HUD das figuras dos botoes num objeto DontDestroyOnLoad: assim o
             // Update/OnGUI dele sobrevive a troca de cena (o Update do plugin
@@ -299,7 +302,7 @@ namespace MeowgicXboxJoystick
         static MethodInfo _esSelectedGet, _esSelectedSet;
         static bool _menuCacheTried;
 
-        static Type FindTypeByFullName(string fullName)
+        internal static Type FindTypeByFullName(string fullName)
         {
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -741,6 +744,128 @@ namespace MeowgicXboxJoystick
 
         public static void ResetForcedHidden() { _forcedHidden = false; }
 
+        // ---- icones Xbox na tela de controles do jogo -------------------------
+        // KeyboardKeyBinding (action + text) recarrega o rotulo todo frame;
+        // por isso desenhamos os glifos POR CIMA do retangulo do texto quando
+        // o controle esta conectado, sem brigar com o UI.Text do jogo.
+        static Type _kkbType;
+        static FieldInfo _fKkbAction, _fKkbText;
+        static bool _kkbTried;
+        static readonly List<object> _bindings = new List<object>();
+        static float _nextBindingScan;
+
+        static void EnsureKkbCache()
+        {
+            if (_kkbTried) return;
+            _kkbTried = true;
+            try
+            {
+                _kkbType = Joy.FindTypeByFullName("KeyboardKeyBinding");
+                if (_kkbType != null)
+                {
+                    _fKkbAction = AccessTools.Field(_kkbType, "action");
+                    _fKkbText = AccessTools.Field(_kkbType, "text");
+                }
+            }
+            catch { }
+        }
+
+        static void RefreshBindings()
+        {
+            EnsureKkbCache();
+            if (_kkbType == null) return;
+            if (Time.time < _nextBindingScan) return;
+            _nextBindingScan = Time.time + 0.5f;
+            try
+            {
+                _bindings.Clear();
+                var all = UnityEngine.Object.FindObjectsOfType(_kkbType);
+                foreach (var o in all)
+                {
+                    var c = o as Component;
+                    if (c != null && c.gameObject.activeInHierarchy) _bindings.Add(o);
+                }
+            }
+            catch { }
+        }
+
+        static bool ActionGlyph(string action, Rect r, out bool handled)
+        {
+            handled = true;
+            switch (action)
+            {
+                case "KeyMoveForward": case "KeyMoveBack": case "KeyMoveLeft": case "KeyMoveRight":
+                    StickGlyph(r, Vector2.zero, Joy.LeftStickClick()); return true;
+                case "KeyJump": Glyph(r, new Color(0.30f, 0.85f, 0.30f), "A", Joy.SouthHeld()); return true;
+                case "KeySprint": PillGlyph(r, "L3", Joy.LeftStickClick()); return true;
+                case "KeyInteract": Glyph(r, new Color(0.30f, 0.60f, 1.00f), "X", Joy.WestHeld()); return true;
+                case "KeyUse": Glyph(r, new Color(1.00f, 0.85f, 0.25f), "Y", Joy.NorthHeld()); return true;
+                case "KeyDrop": Glyph(r, new Color(1.00f, 0.32f, 0.30f), "B", Joy.EastHeld()); return true;
+                case "KeyView": PillGlyph(r, "R3", Joy.RightStickClickHeld()); return true;
+                case "KeyPointer": PillGlyph(r, "LB", Joy.LeftShoulderHeld()); return true;
+                case "KeyPushToTalk": IconGlyph(r, ShareIcon(), Joy.ShareHeld()); return true;
+                default: handled = false; return false;
+            }
+        }
+
+        static void DrawControlsIcons()
+        {
+            try
+            {
+                if (MeowgicXboxJoystickPlugin.CfgControlsIcons == null || !MeowgicXboxJoystickPlugin.CfgControlsIcons.Value) return;
+                if (MeowgicXboxJoystickPlugin.CfgEnabled == null || !MeowgicXboxJoystickPlugin.CfgEnabled.Value) return;
+                bool conn = false;
+                try { conn = Joy.Connected; } catch { }
+                if (!conn || _bindings.Count == 0) return;
+                var oldBg = GUI.backgroundColor;
+                try
+                {
+                    foreach (var b in _bindings)
+                    {
+                        try
+                        {
+                            var comp = b as Component;
+                            if (comp == null || !comp.gameObject.activeInHierarchy) continue;
+                            string action = _fKkbAction != null ? _fKkbAction.GetValue(b) as string : null;
+                            if (string.IsNullOrEmpty(action)) continue;
+                            object textObj = _fKkbText != null ? _fKkbText.GetValue(b) : null;
+                            var textComp = textObj as Component;
+                            if (textComp == null) continue;
+                            var rt = textComp.GetComponent<RectTransform>();
+                            if (rt == null) continue;
+                            Canvas canvas = textComp.GetComponentInParent<Canvas>();
+                            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+                            var corners = new Vector3[4];
+                            rt.GetWorldCorners(corners);
+                            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+                            for (int i = 0; i < 4; i++)
+                            {
+                                Vector2 sp = RectTransformUtility.WorldToScreenPoint(cam, corners[i]);
+                                float x = sp.x, y = Screen.height - sp.y;
+                                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                                if (y < minY) minY = y; if (y > maxY) maxY = y;
+                            }
+                            float wdt = maxX - minX, hgt = maxY - minY;
+                            if (wdt < 6f || hgt < 6f) continue;
+                            if (maxX < 0 || minX > Screen.width || maxY < 0 || minY > Screen.height) continue;
+                            float icon = Mathf.Min(hgt * 0.94f, 40f);
+                            if (icon < 12f) icon = 12f;
+                            var irect = new Rect(minX + (wdt - icon) / 2f, minY + (hgt - icon) / 2f, icon, icon);
+                            bool handled;
+                            // cobre o rotulo do teclado antes de desenhar o glifo
+                            GUI.backgroundColor = new Color(0.03f, 0.03f, 0.05f, 0.92f);
+                            GUI.Box(new Rect(minX, minY, wdt, hgt), "");
+                            GUI.backgroundColor = oldBg;
+                            ActionGlyph(action, irect, out handled);
+                        }
+                        catch { }
+                    }
+                }
+                finally { GUI.backgroundColor = oldBg; }
+            }
+            catch { }
+        }
+
         void Update()
         {
             try { Joy.PollConnection(); } catch { }
@@ -759,6 +884,7 @@ namespace MeowgicXboxJoystick
                 try { Joy.Gamepad?.SetMotorSpeeds(0f, 0f); } catch { }
             }
             TickMenuCursor();
+            try { RefreshBindings(); } catch { }
         }
 
         // ---- cursor de menu com o joystick ----------------------------------
@@ -1171,6 +1297,7 @@ namespace MeowgicXboxJoystick
 
         void OnGUI()
         {
+            try { DrawControlsIcons(); } catch { }
             if (!ShouldShow()) return;
             int oldFs = GUI.skin.label.fontSize;
             var oldBg = GUI.backgroundColor;

@@ -10,7 +10,7 @@ MGD="$GAME/Meowgic_Data/Managed"
 mcs -target:library -out:"$HERE/MeowgicXboxJoystick.dll" \
   -r:"$BEP/BepInEx.dll" -r:"$BEP/0Harmony.dll" \
   -r:"$MGD/UnityEngine.dll" -r:"$MGD/UnityEngine.CoreModule.dll" \
-  -r:"$MGD/UnityEngine.InputLegacyModule.dll" -r:"$MGD/UnityEngine.IMGUIModule.dll" -r:"$MGD/UnityEngine.TextRenderingModule.dll" -r:"$MGD/Unity.InputSystem.dll" \
+  -r:"$MGD/UnityEngine.InputLegacyModule.dll" -r:"$MGD/UnityEngine.IMGUIModule.dll" -r:"$MGD/UnityEngine.UIModule.dll" -r:"$MGD/UnityEngine.TextRenderingModule.dll" -r:"$MGD/Unity.InputSystem.dll" \
   -r:"$MGD/netstandard.dll" \
   "$HERE/src/MeowgicXboxJoystick.cs"
 echo "OK: $HERE/MeowgicXboxJoystick.dll"

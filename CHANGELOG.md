@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.05
+# Meowgic Meoultimate Edition 1.06
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.05**.
+(Steam AppID 4252290). A versão atual é a **1.06**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 …) e o título desta lista é atualizado junto.
+> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 → 1.07 …) e o título desta lista é atualizado junto.
 
 Mods que compõem o pacote:
 
@@ -21,7 +21,24 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.05 — atual
+## 1.06 — atual
+
+### 🎮 Ícones Xbox na tela de controles do jogo
+
+- Com o controle conectado, os rótulos de tecla da **tela de controles
+  (Settings)** do próprio jogo ganham os **ícones Xbox por cima**: mover →
+  stick esquerdo, pular → **A**, correr → **L3**, interagir → **X**, usar →
+  **Y**, soltar → **B**, trocar câmera → **R3**, ponteiro → **LB**,
+  push-to-talk → **Share** (com o glifo acendendo ao apertar o botão).
+- Implementação por overlay IMGUI sobre o retângulo de cada
+  `KeyboardKeyBinding` (o jogo recarrega o texto da tecla todo frame, então
+  nada é escrito no `UI.Text` dele). Ações sem mapeamento no controle
+  (ex.: `KeyMagicwand`, `KeyCrouch`) mantêm o rótulo de teclado.
+  Config: `ShowXboxIconsInGameControls` (padrão ligado).
+
+---
+
+## 1.05
 
 ### 🎮 Controle no menu principal do jogo
 
