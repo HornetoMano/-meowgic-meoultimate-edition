@@ -48,7 +48,7 @@ namespace MeowgicSoloMagias
     public class MeowgicSoloMagiasPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.solomagias";
-        public const string PluginVersion = "1.6.0";
+        public const string PluginVersion = "1.7.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CfgEnabled;
@@ -66,7 +66,7 @@ namespace MeowgicSoloMagias
         internal static ConfigEntry<float> CfgRegenPercent;
         internal static ConfigEntry<float> CfgRegenDelay;
         internal static ConfigEntry<bool> CfgNoFriendlyFire;
-        internal static ConfigEntry<KeyboardShortcut>[] SlotKeys;      // 1..9,0 -> fireballs[0..9]
+        internal static ConfigEntry<KeyboardShortcut>[] SlotKeys;      // slots de magia (sem padrao: teclado numerico 1-9,0 removido)
         internal static ConfigEntry<KeyboardShortcut> KeyFly, KeyStop, KeyPush, KeySpark, KeyWandSurprise, KeyMeow;
         internal static ConfigEntry<KeyboardShortcut> KeySelfMiner, KeySelfFormal, KeySelfSombrero;
         internal static ConfigEntry<KeyboardShortcut> KeySelfRoyal, KeySelfChristmas, KeySelfCowboy, KeySelfViking;
@@ -91,7 +91,7 @@ namespace MeowgicSoloMagias
             CfgMicNoiseGate = Config.Bind("Solo/Voz", "MicNoiseGate", 0.004f,
                 "RMS de entrada abaixo disso vira silencio no feed (0 = desligado).");
             CfgHotkeyCasting = Config.Bind("Solo/Teclas", "HotkeyCasting", true,
-                "Lanca magias por teclas (1-9,0 = magias do jogador; F1-F6 = utilitarias; KP7-KP9/KP0/KPEnter/KP. = auto-magias), sem precisar de microfone.");
+                "Lanca magias por teclas (slots sem tecla por padrao - teclado numerico 1-9,0 removido; F1-F6 = utilitarias; KP7-KP9/KP0/KPEnter/KP. = auto-magias do numpad), sem precisar de microfone.");
             CfgFreeSpells = Config.Bind("Solo/Teclas", "FreeSpells", false,
                 "true = ignora custo de stamina ao conjurar pelas teclas. false = custo normal do jogo.");
             CfgSelfCastCosmetic = Config.Bind("Solo/AutoMagia", "SelfCastCosmeticHats", true,
@@ -105,19 +105,17 @@ namespace MeowgicSoloMagias
             CfgNoFriendlyFire = Config.Bind("Solo/Dano", "NoFriendlyFire", true,
                 "true = magias de jogadores (voce e bots) nao causam dano/queimadura em jogadores. Dano de monstros e do ambiente continua normal. Chapeus cosmeticos continuam aplicando.");
 
-            var slotDefaults = new[]
-            {
-                // fileira 1-0 = magias do jogador (fireballs[0..9])
-                KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5,
-                KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.Alpha0
-            };
+            // Teclado numerico principal (1-9,0) REMOVIDO por padrao: os slots
+            // nascem sem tecla. Quem tinha 1-9,0 salvo no .cfg e migrado para
+            // None abaixo (da para religar qualquer tecla editando o .cfg).
             SlotKeys = new ConfigEntry<KeyboardShortcut>[10];
             for (int i = 0; i < 10; i++)
             {
                 string cfgName = i < 9 ? "Magia" + (i + 1) : "Magia0";
                 SlotKeys[i] = Config.Bind("Teclas/Magias", cfgName,
-                    new KeyboardShortcut(slotDefaults[i]), "Lanca fireballs[" + i + "] do jogador atual.");
+                    new KeyboardShortcut(KeyCode.None), "Slot " + i + " (sem tecla por padrao - teclado numerico removido). Edite o .cfg para religar uma tecla.");
             }
+            MigrateNumericRowKeys();
             KeyFly = Config.Bind("Teclas/Utilidade", "Fly", new KeyboardShortcut(KeyCode.F1), "Conjura 'fly' (levitar/controlar objeto).");
             KeyStop = Config.Bind("Teclas/Utilidade", "Stop", new KeyboardShortcut(KeyCode.F2), "Conjura 'stop' (soltar/parar voo).");
             KeyPush = Config.Bind("Teclas/Utilidade", "Push", new KeyboardShortcut(KeyCode.F3), "Conjura 'push' (empurrar objeto segurado).");
@@ -145,7 +143,35 @@ namespace MeowgicSoloMagias
             {
                 Log.LogError("[SoloMagias] falha ao aplicar patches: " + ex);
             }
-            Log.LogInfo("[SoloMagias] carregado. Solo: voz via microfone direto + teclas 1-9/0 (magias da lista) e F1-F6 (utilitarias) lancam as magias de fantasia - com a varinha na mao.");
+            Log.LogInfo("[SoloMagias] carregado. Solo: voz via microfone direto + F1-F6 (utilitarias) lancam as magias de fantasia - com a varinha na mao. (Teclado numerico 1-9,0 removido: slots sem tecla por padrao.)");
+        }
+
+        // Migracao: quem ja tinha Alpha1..Alpha9/Alpha0 salvo no .cfg perde o
+        // atalho (None) em vez de continuar conjurando no teclado numerico.
+        // Outras teclas religadas manualmente no .cfg sao preservadas.
+        void MigrateNumericRowKeys()
+        {
+            try
+            {
+                bool changed = false;
+                for (int i = 0; i < SlotKeys.Length; i++)
+                {
+                    var entry = SlotKeys[i];
+                    if (entry == null) continue;
+                    KeyCode mk = entry.Value.MainKey;
+                    if (mk >= KeyCode.Alpha0 && mk <= KeyCode.Alpha9)
+                    {
+                        entry.Value = new KeyboardShortcut(KeyCode.None);
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
+                    Config.Save();
+                    Log.LogInfo("[SoloMagias] atalhos do teclado numerico (1-9,0) removidos dos slots de magia (migrado no .cfg).");
+                }
+            }
+            catch (Exception ex) { Log.LogWarning("[SoloMagias] migracao do teclado numerico falhou: " + ex.Message); }
         }
 
         void Update()

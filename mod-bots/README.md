@@ -54,8 +54,12 @@ escadas e quebra-cabeças não errarem mais, o bot pula **calculado**: degrau/pa
 baixa detectado a 0,35 m de altura → pula na hora, raspando o degrau; buraco sem
 chão a 0,75 m com chão a 1,6–2,2 m → pula da borda; no ar, segue **reto para a
 frente até pousar** (sem strafe/virada que o jogue fora da plataforma); e se
-mesmo assim cair no vazio (queda rápida ou 18 m abaixo de você), é **resgatado
-para perto do líder** em vez de morrer. Sem o atraso de reação e sem os 25% de
+mesmo assim cair no vazio, é **resgatado para perto do líder** em vez de morrer.
+**Anti-queda sempre ativo (v1.4.0):** nos dois modos, queda sobre o vazio é
+interceptada **cedo** (6 m abaixo de você sem chão, ou queda rápida no ar) —
+bem antes do plano de morte do jogo — e, se a queda ainda assim matar, o bot
+é **reanimado no lugar** (`Revive()`): queda **nunca** é instakill de bot.
+Bot parado num andar abaixo de você (com chão) não é resgatado. Sem o atraso de reação e sem os 25% de
 "esquecer de pular" do modo humanizado; a mira/strafe de combate continuam
 humanizados. Desligar no menu (Insert) volta aos pulos humanos.
 

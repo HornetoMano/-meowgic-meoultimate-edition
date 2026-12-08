@@ -52,7 +52,7 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.1.0";
+        public const string PluginVersion = "1.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -530,16 +530,30 @@ namespace MeowgicNemesis
             float life = MeowgicNemesisPlugin.ActiveSeconds.Value;
             if (life > 0f && _clock - _spawnedAt >= life) { RemoveNemesis("sumiu nas sombras"); return; }
 
-            // recuperacao: se caiu para baixo do mundo ou travou longe, volta para perto do jogador
+            // recuperacao (so quando realmente no vazio; com cooldown e log
+            // estrangulado - antes disparava todo frame e spammava o log)
             {
                 Vector3 np = Pos(_nemComp);
                 Vector3 pp = Pos(_localPlayer);
-                if (np.y < pp.y - 20f || Vector3.Distance(np, pp) > 90f)
+                bool inVoid = np.y < pp.y - 12f;
+                if (!inVoid)
                 {
+                    var flat = np - pp; flat.y = 0;
+                    RaycastHit gh;
+                    bool hasGround = Physics.Raycast(np + Vector3.up * 1.5f, Vector3.down, out gh, 4f);
+                    inVoid = flat.magnitude > 110f && !hasGround;
+                }
+                if (inVoid && _clock >= _nextRescueAt)
+                {
+                    _nextRescueAt = _clock + 2f;
                     Vector3 fwd = ((Component)_localPlayer).transform.forward; fwd.y = 0;
                     if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
                     _nemComp.transform.position = PickSpawnPos(pp, fwd.normalized);
-                    MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] reposicionado (estava longe/abaixo do jogador).");
+                    if (_clock >= _nextRescueLogAt)
+                    {
+                        _nextRescueLogAt = _clock + 10f;
+                        MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] reposicionado com chao validado (estava no vazio).");
+                    }
                 }
             }
             ForceVisible(_nemComp, false); // skin na layer 0 todo frame (como os bots)
@@ -547,7 +561,7 @@ namespace MeowgicNemesis
             Regen();
             if (_clock >= _nextVisibilitySweep)
             {
-                _nextVisibilitySweep = _clock + 2f;
+                _nextVisibilitySweep = _clock + 1f;
                 ForceVisible(_nemComp, true);
             }
         }
@@ -810,33 +824,41 @@ namespace MeowgicNemesis
             ScheduleNext(MeowgicNemesisPlugin.IntervalMin.Value, MeowgicNemesisPlugin.IntervalMax.Value);
         }
 
+        static float _nextRescueAt, _nextRescueLogAt;
+
+        // Ponto de spawn/resgate COM CHAO na altura do jogador. A versao
+        // anterior raycastava 30m para baixo atras do jogador: em tile
+        // flutuante isso ou nao achava nada (fallback no vazio -> caia para
+        // sempre, 3.9k reposicionamentos no log) ou achava um piso bem mais
+        // abaixo. Agora: mesma altura do jogador, chao a ate 2,5m abaixo,
+        // sem capsula dentro de parede. Fallback provado dos bots: ao lado.
         static Vector3 PickSpawnPos(Vector3 playerPos, Vector3 playerFwd)
         {
-            float dist = MeowgicNemesisPlugin.SpawnDistance.Value;
+            float dist = Mathf.Clamp(MeowgicNemesisPlugin.SpawnDistance.Value, 3f, 12f);
             float baseYaw = Mathf.Atan2(playerFwd.x, playerFwd.z) * Mathf.Rad2Deg;
-            for (int i = 0; i < 8; i++)
+            float[] yawOff = { 180f, 150f, 210f, 120f, 240f, 90f, 270f, 60f, 300f, 0f };
+            float[] dists = { dist, dist, dist, 6f, 6f, 5f, 5f, 4f, 4f, 3f };
+            for (int i = 0; i < yawOff.Length; i++)
             {
-                // primeiras tentativas: atras do jogador (+-70deg); depois, qualquer lado
-                float yaw = i < 5
-                    ? baseYaw + 180f + UnityEngine.Random.Range(-70f, 70f)
-                    : UnityEngine.Random.Range(0f, 360f);
-                float d = dist + UnityEngine.Random.Range(-3f, 4f);
+                float yaw = baseYaw + yawOff[i] + (i < 5 ? UnityEngine.Random.Range(-15f, 15f) : 0f);
                 var dir = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
-                Vector3 cand = playerPos + dir * d;
+                Vector3 cand = playerPos + dir * dists[i];
+                cand.y = playerPos.y;
                 RaycastHit hit;
-                if (!Physics.Raycast(cand + Vector3.up * 12f, Vector3.down, out hit, 30f)) continue;
-                Vector3 pt = hit.point + Vector3.up * 0.2f;
-                // dentro de parede/piso inclinado?
-                if (Physics.CheckCapsule(pt + Vector3.up * 0.3f, pt + Vector3.up * 1.5f, 0.35f)) continue;
-                // parede entre o jogador e o ponto de spawn?
-                Vector3 from = playerPos + Vector3.up * 1.2f;
-                Vector3 toPt = pt + Vector3.up * 0.8f - from;
-                float distTo = toPt.magnitude;
-                RaycastHit los;
-                if (distTo > 2f && Physics.Raycast(from, toPt.normalized, out los, distTo * 0.9f)) continue;
-                return pt + Vector3.up * 0.8f;
+                if (!Physics.Raycast(cand + Vector3.up * 3f, Vector3.down, out hit, 6f)) continue;
+                if (Mathf.Abs(hit.point.y - playerPos.y) > 2.5f) continue; // chao de outro andar/void
+                Vector3 pt = hit.point + Vector3.up * 1.0f;
+                if (Physics.CheckCapsule(pt, pt + Vector3.up * 1.2f, 0.35f)) continue;
+                return pt;
             }
-            return playerPos - playerFwd * dist + Vector3.up * 1f;
+            // ultimo recurso (mesmo ponto dos bots, sempre no chao do jogador)
+            Vector3 side = new Vector3(-playerFwd.z, 0f, playerFwd.x).normalized;
+            Vector3 fb = playerPos + side * 2.5f + Vector3.up * 1.0f;
+            RaycastHit fh;
+            if (Physics.Raycast(playerPos + side * 2.5f + Vector3.up * 3f, Vector3.down, out fh, 6f)
+                && Mathf.Abs(fh.point.y - playerPos.y) <= 2.5f)
+                return fh.point + Vector3.up * 1.0f;
+            return fb;
         }
 
         static bool TrySpawn(bool manual)
@@ -964,8 +986,25 @@ namespace MeowgicNemesis
             try { _nemNetId = _mGetNetworkId != null ? (int)_mGetNetworkId.Invoke(cpc, null) : -1; } catch { }
             foreach (var cam in cpc.GetComponentsInChildren<Camera>(true)) cam.enabled = false;
             foreach (var lis in cpc.GetComponentsInChildren<AudioListener>(true)) lis.enabled = false;
-            ForceVisible(cpc, true);
-            _nextVisibilitySweep = _clock + 2f;
+            int skinBefore = -1;
+            try
+            {
+                object sk0 = _fSkinSet != null ? _fSkinSet.GetValue(cpc) : null;
+                var l0 = sk0 != null ? sk0.GetType().GetField("list", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(sk0) as GameObject[] : null;
+                if (l0 != null && l0.Length > 0 && l0[0] != null) skinBefore = l0[0].layer;
+            }
+            catch { }
+            int fixedN = ForceVisible(cpc, true);
+            _nextVisibilitySweep = _clock + 1f;
+            try
+            {
+                object sk1 = _fSkinSet != null ? _fSkinSet.GetValue(cpc) : null;
+                var l1 = sk1 != null ? sk1.GetType().GetField("list", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(sk1) as GameObject[] : null;
+                int skinAfter = (l1 != null && l1.Length > 0 && l1[0] != null) ? l1[0].layer : -1;
+                MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] visibilidade: skin layer " + skinBefore + " -> " + skinAfter +
+                    " (renderers corrigidos da layer 15: " + fixedN + ").");
+            }
+            catch { }
             // brilho sombrio grudado nele: sem isso o gato preto some no escuro
             try
             {

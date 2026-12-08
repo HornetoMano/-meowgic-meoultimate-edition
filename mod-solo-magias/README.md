@@ -64,13 +64,13 @@ para diagnostics da fonte do dano.
 
 | Tecla | Magia |
 |---|---|
-| `1`–`9`, `0` | Magias da sua lista (`fireballs[0..9]`) — restaurado na v1.4.0 (estava sem tecla no `.cfg`, por isso "não saía nada da mão" ao apertar a fileira) |
+| — (sem tecla) | Slots de magia (`fireballs[0..9]`): **teclado numérico principal (1–9, 0) removido na v1.7.0** — nascem `None` e quem tinha 1–9/0 salvo no `.cfg` é migrado automaticamente na carga. Religável editando `Magia1…Magia0` no `.cfg` |
 | `F1` fly · `F2` stop · `F3` push · `F4` spark · `F5` wand surprise me · `F6` meow | Utilitárias embutidas |
 | `KP7` minerador · `KP8` traje formal · `KP9` sombreiro · `KP0` realeza · `KPEnter` feliz natal · `KP.` caubói | **Auto-magia**: chapéu equipado em você |
 | `KP-` chapéu viking (`awaken the viking`) | Vivo: elmo viking em você. **Morto (hp ≤ 0): REANIMA** — botão em tela + `Revive()` oficial do jogo (+100 HP no lugar, sem warp); com `ReviveBotsToo=true` reanima bots mortos juntos |
 | — (automático) | **Regen: +1%/s após 4 s sem dano** (máx. 100 ⇒ +1 HP/s) |
 
-Se preferir só numpad/sem a fileira numérica, remapeie `Magia1…Magia0`/`Fly…Meow` no `.cfg`.
+conjure por voz/microfone, pelas utilitárias F1–F6 ou religue qualquer tecla nos slots `Magia1…Magia0` no `.cfg`. (O numpad KP7… continua valendo para as auto-magias.)
 
 **Cast com retry (v1.4.0):** apertar a tecla grava `LastSpell` e o mod reafirma por
 até 2,5 s se o jogo não tiver consumido na primeira tentativa (pausa, frame,

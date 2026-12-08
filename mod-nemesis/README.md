@@ -24,13 +24,16 @@ Por cima disso, o nemesis:
   **pinta tudo de preto**: `color`, `colorStars`, `colorBody` e `colorEye`
   (olhos pretos também; `RedEyes=true` no config troca por vermelho-escuro).
   Nome na cabeça: `NEMESIS`.
-- **Visibilidade corrigida:** preto puro (0,0,0) sumia no escuro das
-  fases — agora são pretos muito escuros porém legíveis, **olhos
-  vermelhos** (brilhantes por padrão), **luz roxa grudada** nele, nome
-  `NEMESIS` em vermelho, skin forçada na layer 0 **todo frame** (como os
-  bots) e renderers reabilitados na varredura. O spawn também é validado
-  (nada de nascer dentro de parede ou sem visada) e, se ele cair para
-  baixo do mundo ou travar longe, é reposicionado atrás de você.
+- **Visibilidade corrigida (v1.2.0):** a causa real era o **spawn sobre o
+  vazio** — o ponto atrás do jogador era sorteado com raycast de 30 m e, em
+  tile flutuante, o Nemesis nascia no ar e caía para sempre (3.934
+  reposicionamentos num log de sessão, nunca visível). Agora ele nasce
+  **na altura do jogador, com chão validado a ≤2,5 m abaixo** (fallback ao
+  lado, como os bots), o resgate só dispara sobre o vazio de verdade (com
+  cooldown e log estrangulado) e a varredura de visibilidade roda a cada
+  1 s (log `[Nemesis] visibilidade: skin layer X -> 0`). Pretos escuros
+  porém legíveis, **olhos vermelhos**, **luz roxa grudada** nele e nome em
+  vermelho continuam.
 - **Só conjura ataque:** filtra `fireballs[]` por `damage > 0` (cura é `-5`,
   fica fora), sem `FireballActivateHat` (chapéus cosméticos) e sem
   `SupporterPack` (DLC). Mira no seu peito com erro pequeno, mantendo

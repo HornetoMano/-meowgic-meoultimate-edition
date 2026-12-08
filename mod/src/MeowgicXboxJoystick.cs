@@ -53,7 +53,7 @@ namespace MeowgicXboxJoystick
     public class MeowgicXboxJoystickPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.xboxjoystick";
-        public const string PluginVersion = "1.03";
+        public const string PluginVersion = "1.04";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CfgEnabled;
@@ -306,6 +306,7 @@ namespace MeowgicXboxJoystick
                     if (string.IsNullOrEmpty(DeviceName)) DeviceName = "controle (fallback legacy)";
                 }
                 catch { DeviceName = "controle"; }
+                try { PromptHudBehaviour.ResetForcedHidden(); } catch { }
                 try { MeowgicXboxJoystickPlugin.Log.LogInfo("[XboxJoystick] joystick conectado: " + DeviceName + " - figuras dos botoes no canto inferior esquerdo (F11 alterna)."); } catch { }
             }
             _wasConnected = c;
@@ -424,12 +425,33 @@ namespace MeowgicXboxJoystick
 
     internal static class JoyPatches
     {
+        // Menu aberto = cursor do jogo visivel OU jogo pausado. Nesse estado o
+        // joystick NAO pode mover o gato nem girar a camera (era o que quebrava
+        // a navegacao nos menus: o stick mexia o personagem junto).
+        public static bool MenuOpen()
+        {
+            try { return Cursor.visible || Time.timeScale <= 0f; } catch { return false; }
+        }
+
+        static void AttachPromptHud(object instance)
+        {
+            try
+            {
+                var comp = instance as Component;
+                if (comp != null && comp.GetComponent<PromptHudBehaviour>() == null)
+                    comp.gameObject.AddComponent<PromptHudBehaviour>();
+            }
+            catch { }
+        }
+
         // ---------- 1) Movimento: UpdateAxis ----------
         public static void UpdateAxisPostfix(object __instance)
         {
             if (!MeowgicXboxJoystickPlugin.CfgEnabled.Value || __instance == null) return;
             Joy.PollConnection();
+            AttachPromptHud(__instance); // HUD dos botoes grudado no jogador (padrao dos outros mods)
             if (Joy.Gamepad == null) return; // sem controle: comportamento original (teclado)
+            if (MenuOpen()) { Joy.ApplyMoveVector(__instance, Vector2.zero); return; }
             Vector2 vec = Joy.LeftStick();
             if (MeowgicXboxJoystickPlugin.CfgJoystickOnlyMovement.Value)
             {
@@ -450,6 +472,7 @@ namespace MeowgicXboxJoystick
             if (axis != "Mouse X" && axis != "Mouse Y") return;
             var gp = Joy.Gamepad;
             if (gp == null) return;
+            if (MenuOpen()) { __result = 0f; return; } // no menu o stick direito e o cursor, nao a camera
             Vector2 rs = Joy.RightStick();
             float scale = MeowgicXboxJoystickPlugin.CfgLookSensitivity.Value * Time.deltaTime * 60f;
             float stickVal = (axis == "Mouse X" ? rs.x : rs.y) * scale;
@@ -460,6 +483,7 @@ namespace MeowgicXboxJoystick
         public static void ShouldJumpPostfix(object __instance, ref bool __result)
         {
             if (!MeowgicXboxJoystickPlugin.CfgEnabled.Value || __result) return;
+            if (MenuOpen()) return;
             if (!Joy.SouthDown()) return;
             if (Joy.CanJumpNow(__instance))
             {
@@ -475,6 +499,7 @@ namespace MeowgicXboxJoystick
         public static void SprintingKeyPostfix(ref bool __result)
         {
             if (!MeowgicXboxJoystickPlugin.CfgEnabled.Value || __result) return;
+            if (MenuOpen()) return;
             int mode = MeowgicXboxJoystickPlugin.CfgSprintMode.Value;
             if (mode == 0 || mode == 2)
             {
@@ -576,6 +601,7 @@ namespace MeowgicXboxJoystick
         {
             if (!MeowgicXboxJoystickPlugin.CfgEnabled.Value || __result) return;
             if (key == KeyCode.Escape && MeowgicXboxJoystickPlugin.CfgMenuButtonEsc.Value && Joy.MenuHeld()) { __result = true; return; }
+            if (MenuOpen()) return; // botoes X/Y/B etc. nao agem no jogo com menu aberto
             if (!MeowgicXboxJoystickPlugin.CfgExtraActions.Value) return;
             if (Joy.Gamepad == null) return;
             RefreshRemap();
@@ -586,6 +612,7 @@ namespace MeowgicXboxJoystick
         {
             if (!MeowgicXboxJoystickPlugin.CfgEnabled.Value || __result) return;
             if (key == KeyCode.Escape && MeowgicXboxJoystickPlugin.CfgMenuButtonEsc.Value && Joy.MenuDown()) { __result = true; return; }
+            if (MenuOpen()) return;
             if (!MeowgicXboxJoystickPlugin.CfgExtraActions.Value) return;
             if (Joy.Gamepad == null) return;
             RefreshRemap();
@@ -600,7 +627,10 @@ namespace MeowgicXboxJoystick
     public class PromptHudBehaviour : MonoBehaviour
     {
         static bool _forcedHidden;
+        static bool _drawLogged;
         static readonly Dictionary<string, Texture2D> _circleTex = new Dictionary<string, Texture2D>();
+
+        public static void ResetForcedHidden() { _forcedHidden = false; }
 
         void Update()
         {
@@ -636,7 +666,7 @@ namespace MeowgicXboxJoystick
         [DllImport("user32.dll")]
         static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
 
-        static bool _nativeCursorFailed, _cursorInit, _clickHeld, _wheelUpWas, _wheelDownWas;
+        static bool _nativeCursorFailed, _cursorInit, _clickHeld, _wheelUpWas, _wheelDownWas, _isFlipY;
         static float _cvx, _cvy;
         static int _cursorFailCount;
 
@@ -662,34 +692,68 @@ namespace MeowgicXboxJoystick
                 if (rs.magnitude < 0.05f && gp != null)
                     rs = Joy.RadialDeadzone(gp.leftStick.ReadValue(), 0.15f) * 0.85f;
 
+                // Coordenadas internas LEGACY (origem inferior-esquerda, como
+                // Input.mousePosition). O warp do InputSystem pode ter origem
+                // Y invertida: detectamos uma vez comparando com o legacy.
                 if (!_cursorInit)
                 {
-                    NativePoint pt;
-                    if (GetCursorPos(out pt)) { _cvx = pt.X; _cvy = pt.Y; }
-                    else { _cvx = Screen.width / 2f; _cvy = Screen.height / 2f; }
+                    try
+                    {
+                        Vector2 lp3 = UnityEngine.Input.mousePosition;
+                        _cvx = lp3.x; _cvy = lp3.y;
+                        var mc = Mouse.current;
+                        if (mc != null)
+                        {
+                            Vector2 isp = mc.position.ReadValue();
+                            float dSame = Mathf.Abs(isp.y - lp3.y);
+                            float dFlip = Mathf.Abs(isp.y - (Screen.height - lp3.y));
+                            _isFlipY = dFlip < dSame;
+                        }
+                    }
+                    catch { _cvx = Screen.width / 2f; _cvy = Screen.height / 2f; }
                     _cursorInit = true;
                 }
                 float dt = Time.unscaledDeltaTime;
                 if (dt <= 0f) dt = 0.016f;
                 float sp = MeowgicXboxJoystickPlugin.CfgMenuCursorSpeed.Value;
                 _cvx += rs.x * sp * dt;
-                _cvy += -rs.y * sp * dt;
-                int maxX = Screen.currentResolution.width > 0 ? Screen.currentResolution.width : Screen.width;
-                int maxY = Screen.currentResolution.height > 0 ? Screen.currentResolution.height : Screen.height;
-                _cvx = Mathf.Clamp(_cvx, 0f, maxX);
-                _cvy = Mathf.Clamp(_cvy, 0f, maxY);
+                _cvy += rs.y * sp * dt; // legacy: stick para cima = cursor para cima
+                _cvx = Mathf.Clamp(_cvx, 0f, Mathf.Max(1, Screen.width));
+                _cvy = Mathf.Clamp(_cvy, 0f, Mathf.Max(1, Screen.height));
                 if (rs.sqrMagnitude > 0.0004f)
                 {
-                    if (!SetCursorPos(Mathf.RoundToInt(_cvx), Mathf.RoundToInt(_cvy)))
+                    bool warped = false;
+                    try
+                    {
+                        var mc = Mouse.current;
+                        if (mc != null)
+                        {
+                            float wy = _isFlipY ? Screen.height - _cvy : _cvy;
+                            mc.WarpCursorPosition(new Vector2(_cvx, wy));
+                            warped = true;
+                        }
+                    }
+                    catch { }
+                    // fallback Windows (coords do desktop, origem superior-esquerda)
+                    int hostW = Screen.currentResolution.width > 0 ? Screen.currentResolution.width : Screen.width;
+                    int hostH = Screen.currentResolution.height > 0 ? Screen.currentResolution.height : Screen.height;
+                    float sx = Screen.width > 0 ? (float)hostW / Screen.width : 1f;
+                    float sy = Screen.height > 0 ? (float)hostH / Screen.height : 1f;
+                    int hx = Mathf.RoundToInt(_cvx * sx);
+                    int hy = Mathf.RoundToInt(hostH - _cvy * sy);
+                    bool nativeOk = false;
+                    try { nativeOk = SetCursorPos(hx, hy); } catch { }
+                    if (!warped && !nativeOk)
                     {
                         _cursorFailCount++;
-                        if (_cursorFailCount > 60)
+                        if (_cursorFailCount > 90)
                         {
                             _nativeCursorFailed = true;
-                            try { MeowgicXboxJoystickPlugin.Log.LogWarning("[XboxJoystick] cursor de menu indisponivel (SetCursorPos falhou) - use o mouse nos menus."); } catch { }
+                            try { MeowgicXboxJoystickPlugin.Log.LogWarning("[XboxJoystick] cursor de menu indisponivel (warp+SetCursorPos falharam) - use o mouse nos menus."); } catch { }
                             return;
                         }
                     }
+                    else _cursorFailCount = 0;
                 }
 
                 bool held = false;
@@ -915,7 +979,7 @@ namespace MeowgicXboxJoystick
             GUI.skin.label.fontSize = Mathf.RoundToInt(fs);
             try
             {
-                float w = 330f;
+                float w = Mathf.Clamp(Screen.width * 0.24f, 340f, 470f);
                 float rowH = 30f;
                 int rows = 11;
                 float h = 34f + rows * rowH + 8f;
@@ -923,6 +987,11 @@ namespace MeowgicXboxJoystick
                 GUI.backgroundColor = new Color(0.04f, 0.04f, 0.07f, 0.82f);
                 GUI.Box(panel, "");
                 GUI.backgroundColor = oldBg;
+                if (!_drawLogged)
+                {
+                    _drawLogged = true;
+                    try { MeowgicXboxJoystickPlugin.Log.LogInfo("[XboxJoystick] painel de botoes desenhado na tela (se nao estiver vendo, confira ShowButtonPrompts/F11)."); } catch { }
+                }
 
                 var titleStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
                 titleStyle.normal.textColor = new Color(0.75f, 0.95f, 0.75f);

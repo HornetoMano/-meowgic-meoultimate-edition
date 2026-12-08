@@ -38,7 +38,7 @@ namespace MeowgicBots
     public class MeowgicBotsPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.bots";
-        public const string PluginVersion = "1.3.0";
+        public const string PluginVersion = "1.4.0";
 
         internal static ManualLogSource Log;
         internal static MeowgicBotsPlugin PluginInstance;
@@ -180,7 +180,7 @@ namespace MeowgicBots
         static Type _charBase, _networkManager, _networkGameObject, _supporterPackType, _activateHatType;
         static MethodInfo _mActivePlayer, _mAllPlayers, _mAllEnemies, _mInstance, _mIsRunningLogic;
         static MethodInfo _mNetInstantiate, _mNetDestroy, _mFireFireball, _mAddHealth, _mHealth, _mAddStamina, _mGetNetworkId;
-        static MethodInfo _mGetCurrentSpell, _mIsGrounded;
+        static MethodInfo _mGetCurrentSpell, _mIsGrounded, _mReviveBot;
         static FieldInfo _fPlayerPrefab, _fFireballs, _fUsedSpells, _fLastSpell, _fStamina, _fDefaultHealth;
         static FieldInfo _fMovement, _fActiveAxis, _fTargetAxis, _fTargetRotation, _fHatName, _fPlayerName;
         static FieldInfo _fColor, _fColorStars, _fColorBody, _fColorEye, _fColorSkin, _fColorHat, _fHatVar, _fWandVar, _fSkinSet, _fHatsArr;
@@ -250,6 +250,7 @@ namespace MeowgicBots
                 _fHatsArr = AccessTools.Field(CpcType, "hats");
                 _mFireFireball = AccessTools.Method(CpcType, "FireFireball");
                 _mIsGrounded = AccessTools.Method(CpcType, "IsGrounded");
+                _mReviveBot = AccessTools.Method(CpcType, "Revive");
                 _mAddHealth = AccessTools.Method(CpcType, "AddHealth");
                 _mHealth = AccessTools.Method(CpcType, "Health");
                 _mAddStamina = AccessTools.Method(CpcType, "AddStamina");
@@ -648,7 +649,7 @@ namespace MeowgicBots
             }
             b.LeaderPrevPos = leaderPos; b.HasLeaderPrev = true;
 
-            if (precise) PreciseRescueCheck(b, myPos, leaderPos, dt);
+            AntiFallRescueCheck(b, myPos, leaderPos, dt); // sempre: queda nunca mata bot
 
             // alvo: grudento por alguns segundos (humano nao troca de alvo todo frame)
             object enemy = PickTarget(b, myPos, human);
@@ -893,20 +894,43 @@ namespace MeowgicBots
             }
         }
 
-        static void PreciseRescueCheck(Bot b, Vector3 myPos, Vector3 leaderPos, float dt)
+        // Anti-queda SEMPRE ativo (nos dois modos): dispara CEDO - muito
+        // antes do plano de morte do jogo - e, se a queda ainda assim
+        // matar, Revive() no lugar. Queda nunca e instakill para bot.
+        static void AntiFallRescueCheck(Bot b, Vector3 myPos, Vector3 leaderPos, float dt)
         {
-            bool fallingVoid = myPos.y < leaderPos.y - 18f;
+            if (b.Cpc == null) return;
+            bool fallingVoid = myPos.y < leaderPos.y - 6f && !HasGroundBelow(myPos);
             if (!fallingVoid && b.HasPrevY && dt > 0f)
             {
                 float vy = (myPos.y - b.PrevY) / dt;
-                fallingVoid = vy < -14f && myPos.y < leaderPos.y - 4f;
+                fallingVoid = vy < -7f && myPos.y < leaderPos.y - 1.5f && !BotGrounded(b);
             }
             b.PrevY = myPos.y; b.HasPrevY = true;
-            if (!fallingVoid) return;
-            Vector3 fwd = Quaternion.Euler(0, b.YawDeg, 0) * Vector3.forward;
-            Vector3 anchor = leaderPos + fwd * 2f;
+
+            int hp = -1;
+            try { hp = _mHealth != null ? (int)_mHealth.Invoke(b.Cpc, null) : -1; } catch { }
+            if (hp == 0 && (fallingVoid || (myPos.y < leaderPos.y - 4f && !HasGroundBelow(myPos))))
+            {
+                // morreu de queda: reanima no lugar (padrao do mod solo)
+                try { _mReviveBot?.Invoke(b.Cpc, null); } catch { }
+                if (Time.time >= b.NextRescueLog)
+                {
+                    b.NextRescueLog = Time.time + 5f;
+                    MeowgicBotsPlugin.Log.LogInfo("[Bots] " + b.Name + " morreu de queda - reanimado (sem instakill).");
+                }
+                return;
+            }
+            if (!fallingVoid || hp <= 0) return;
+
+            Vector3 fwd = ((Component)_localPlayer).transform.forward; fwd.y = 0;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward; else fwd.Normalize();
+            Vector3 side = new Vector3(-fwd.z, 0f, fwd.x);
+            Vector3 anchor = leaderPos + fwd * 1.5f + side * 1.5f;
+            anchor.y = leaderPos.y;
             RaycastHit hit;
-            Vector3 dest = Physics.Raycast(anchor + Vector3.up * 8f, Vector3.down, out hit, 20f)
+            Vector3 dest = Physics.Raycast(anchor + Vector3.up * 6f, Vector3.down, out hit, 12f)
+                && Mathf.Abs(hit.point.y - leaderPos.y) <= 3f
                 ? hit.point + Vector3.up * 1.2f
                 : leaderPos + Vector3.up * 2f;
             try { b.Cpc.transform.position = dest; } catch { return; }
@@ -916,7 +940,7 @@ namespace MeowgicBots
             if (Time.time >= b.NextRescueLog)
             {
                 b.NextRescueLog = Time.time + 5f;
-                MeowgicBotsPlugin.Log.LogInfo("[Bots] parkour preciso: " + b.Name + " ia caindo no vazio - resgatado para perto de voce.");
+                MeowgicBotsPlugin.Log.LogInfo("[Bots] anti-queda: " + b.Name + " ia cair no vazio - resgatado para perto de voce.");
             }
         }
 

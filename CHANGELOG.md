@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.03
+# Meowgic Meoultimate Edition 1.04
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.03**.
+(Steam AppID 4252290). A versão atual é a **1.04**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 → 1.04 …) e o título desta lista é atualizado junto.
+> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 …) e o título desta lista é atualizado junto.
 
 Mods que compõem o pacote:
 
@@ -21,7 +21,37 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.03 — atual
+## 1.04 — atual
+
+### 🐛 Correções (playtest)
+
+- **Nemesis invisível (causa raiz):** o spawn sorteava um ponto até 15 m
+  atrás do jogador com raycast de 30 m — em tile flutuante nascia no ar e
+  caía para sempre (3.934 reposicionamentos num único log). Agora nasce
+  **na altura do jogador com chão validado** (≤2,5 m abaixo; fallback ao
+  lado, como os bots), o resgate só dispara sobre o vazio (cooldown 2 s,
+  log a cada 10 s) e a varredura de visibilidade roda a cada 1 s com log
+  da layer da skin no spawn.
+- **Bots morrendo de queda:** anti-queda **sempre ativo** nos dois modos —
+  intercepta a queda sobre o vazio cedo (6 m abaixo do jogador sem chão
+  ou queda rápida no ar, bem antes do kill-plane) e, se a queda ainda
+  matar, `Revive()` no lugar. Queda nunca é instakill de bot. (Bot parado
+  num andar abaixo, com chão, não é resgatado.)
+- **Figuras dos botões não apareciam:** o HUD agora é **grudado no jogador**
+  (além do objeto persistente), o estado "oculto por F11" é resetado a
+  cada conexão, o painel ficou maior e o primeiro desenho é logado
+  (`painel de botoes desenhado`) para diagnóstico.
+- **Controle no menu:** com menu aberto (cursor visível/pausa), o joystick
+  **não move mais o gato nem gira a câmera** nem dispara ações — o stick
+  direito vira o cursor via `WarpCursorPosition` do InputSystem (com
+  detecção de origem Y) + `SetCursorPos` escalado, A/RT clica e o D-pad rola.
+- **Teclado numérico removido (solo-magias v1.7.0):** os slots de magia
+  **1–9, 0 nasceram sem tecla** (`None`) e quem tinha 1–9/0 salvo no `.cfg`
+  é migrado automaticamente na carga. (O numpad KP7… das auto-magias fica.)
+
+---
+
+## 1.03
 
 ### 📝 Apresentação oficial do mod
 
