@@ -1,10 +1,10 @@
-# Meowgic Meoultimate Edition 1.06
+# Meowgic Meoultimate Edition 1.07
 
 Histórico de mudanças e adições do pacote de mods do **Meowgic**
-(Steam AppID 4252290). A versão atual é a **1.06**.
+(Steam AppID 4252290). A versão atual é a **1.07**.
 
 > **Versionamento:** a cada mudança, o último número incrementa
-> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 → 1.07 …) e o título desta lista é atualizado junto.
+> (1.01 → 1.02 → 1.03 → 1.04 → 1.05 → 1.06 → 1.07 → 1.08 …) e o título desta lista é atualizado junto.
 
 Mods que compõem o pacote:
 
@@ -21,7 +21,18 @@ Mods que compõem o pacote:
 
 ---
 
-## 1.06 — atual
+## 1.07 — atual
+
+### 🏆 "VOCÊ VENCEU!" ao derrotar o Nemesis
+
+- Ao derrubar o Nemesis em combate, um banner grande e centralizado
+  («VOCÊ VENCEU!») surge com fade de entrada/saída (5 s), acompanhado da
+  dica do loot («O clone preto caiu! Pegue o Pergaminho de Magia que ele
+  derrubou.»). Sumir por tempo ou banir com F12 **não** conta como vitória.
+
+---
+
+## 1.06
 
 ### 🎮 Ícones Xbox na tela de controles do jogo
 

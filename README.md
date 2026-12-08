@@ -1,4 +1,4 @@
-# Meowgic Meoultimate Edition 1.06
+# Meowgic Meoultimate Edition 1.07
 
 **O pacote definitivo de mods para o Meowgic** — jogue só no controle
 Xbox, conjure magias sem microfone, recrute bots que pulam qualquer

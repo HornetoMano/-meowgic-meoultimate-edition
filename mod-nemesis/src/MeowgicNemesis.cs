@@ -52,7 +52,7 @@ namespace MeowgicNemesis
     public class MeowgicNemesisPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.local.meowgic.nemesis";
-        public const string PluginVersion = "1.2.0";
+        public const string PluginVersion = "1.3.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -157,6 +157,39 @@ namespace MeowgicNemesis
                 {
                     var tr = new Rect(Screen.width / 2f - 320, Screen.height - 110, 640, 38);
                     GUI.Box(tr, t);
+                }
+                // banner de vitoria: grande, centralizado, com fade de entrada/saida
+                if (NemesisRuntime.VictoryOpen)
+                {
+                    float left = NemesisRuntime.VictoryUntil - Time.time;
+                    if (left <= 0f) NemesisRuntime.VictoryOpen = false;
+                    else
+                    {
+                        float total = 5f;
+                        float el = total - left;
+                        float aIn = Mathf.Clamp01(el / 0.45f);
+                        float aOut = Mathf.Clamp01(left / 0.9f);
+                        float alpha = Mathf.Min(aIn, aOut);
+                        int big = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.075f), 34, 84);
+                        var vs = new GUIStyle(GUI.skin.label)
+                        {
+                            alignment = TextAnchor.MiddleCenter,
+                            fontSize = big,
+                            fontStyle = FontStyle.Bold,
+                        };
+                        vs.normal.textColor = new Color(1f, 0.84f, 0.25f, alpha);
+                        var vr = new Rect(Screen.width / 2f - 520, Screen.height * 0.30f, 1040, big + 16);
+                        GUI.Label(vr, "VOCÊ VENCEU!", vs);
+                        var ss = new GUIStyle(GUI.skin.label)
+                        {
+                            alignment = TextAnchor.MiddleCenter,
+                            fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.026f), 14, 26),
+                        };
+                        ss.normal.textColor = new Color(1f, 1f, 1f, alpha * 0.92f);
+                        string sub = NemesisRuntime.VictorySubText;
+                        if (!string.IsNullOrEmpty(sub))
+                            GUI.Label(new Rect(Screen.width / 2f - 520, Screen.height * 0.30f + big + 14, 1040, 30), sub, ss);
+                    }
                 }
                 if (!NemesisRuntime.ScrollReaderOpen && !string.IsNullOrEmpty(NemesisRuntime.ScrollHint))
                 {
@@ -281,6 +314,19 @@ namespace MeowgicNemesis
         public static int CurrentHp, MaxHp;
         public static string ToastText = "";
         public static float ToastUntil;
+        // banner de vitoria (derrota do Nemesis): "VOCÊ VENCEU!"
+        public static bool VictoryOpen;
+        public static float VictoryUntil;
+        static string _victorySub = "";
+        public static string VictorySubText { get { return _victorySub; } }
+
+        public static void ShowVictory(string sub)
+        {
+            VictoryOpen = true;
+            VictoryUntil = Time.time + 5f;
+            _victorySub = sub ?? "";
+            MeowgicNemesisPlugin.Log.LogInfo("[Nemesis] VOCÊ VENCEU! " + _victorySub);
+        }
 
         // ---- loot: Pergaminho de Magia derrubado na derrota dele ----
         class ScrollLoot
@@ -523,6 +569,7 @@ namespace MeowgicNemesis
             if (CurrentHp <= 0)
             {
                 Vector3 deathPos = Pos(_nemComp);
+                ShowVictory("O clone preto caiu! Pegue o Pergaminho de Magia que ele derrubou.");
                 RemoveNemesis("derrotado em combate");
                 DropScrollAt(deathPos);
                 return;
